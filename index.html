@@ -1,0 +1,3680 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RATIO ERP — Contabilidad Pura & KPIs</title>
+  <style>
+    :root {
+      --bg-sidebar: #0f172a;
+      --bg-sidebar-hover: #1e293b;
+      --bg-sidebar-active: #0070f2;
+      --bg-app: #f1f5f9;
+      --bg-card: #ffffff;
+      --border: #e2e8f0;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --accent: #0070f2;
+      --accent-hover: #0058c2;
+      --emerald: #10b981;
+      --emerald-bg: #ecfdf5;
+      --amber: #f59e0b;
+      --amber-bg: #fffbeb;
+      --crimson: #ef4444;
+      --crimson-bg: #fef2f2;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg-app);
+      color: var(--text-main);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; font-family: var(--font-mono); }
+
+    /* Sidebar */
+    .sidebar {
+      width: 260px;
+      background: var(--bg-sidebar);
+      color: #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      transition: transform 0.25s ease;
+      z-index: 40;
+      border-right: 1px solid #1e293b;
+    }
+    .sidebar-header {
+      padding: 16px 18px;
+      border-bottom: 1px solid #1e293b;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0070f2, #38bdf8);
+      color: #fff;
+      font-weight: 800;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0, 112, 242, 0.35);
+      flex-shrink: 0;
+    }
+    .brand-title { font-weight: 700; color: #fff; font-size: 15px; letter-spacing: 0.4px; }
+    .brand-sub { font-size: 11px; color: #94a3b8; }
+
+    .nav-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 10px 24px;
+    }
+    .nav-scroll::-webkit-scrollbar { width: 5px; }
+    .nav-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+
+    .mod-group { margin-bottom: 14px; }
+    .mod-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #64748b;
+      padding: 6px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .nav-item {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: #cbd5e1;
+      padding: 8px 10px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+      margin-bottom: 2px;
+    }
+    .nav-item:hover { background: var(--bg-sidebar-hover); color: #fff; }
+    .nav-item.active {
+      background: var(--bg-sidebar-active);
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(0, 112, 242, 0.4);
+    }
+    .nav-latin { font-weight: 600; font-size: 13px; display: block; }
+    .nav-desc { font-size: 11px; opacity: 0.78; display: block; }
+    .badge-phase {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 99px;
+      background: rgba(245, 158, 11, 0.2);
+      color: #fbbf24;
+      font-weight: 700;
+    }
+
+    /* Main Layout */
+    .main-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      height: 100vh;
+    }
+
+    /* Topbar */
+    .topbar {
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      z-index: 30;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .menu-toggle {
+      display: none;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    .pill-info {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      padding: 5px 12px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+    .dot-live {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--emerald);
+      display: inline-block;
+    }
+    .search-box {
+      position: relative;
+      width: 260px;
+      max-width: 100%;
+    }
+    .search-box input {
+      width: 100%;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      font-size: 13px;
+      outline: none;
+    }
+    .search-box input:focus { border-color: var(--accent); background: #fff; }
+    .search-dropdown {
+      position: absolute;
+      top: 105%;
+      left: 0;
+      right: 0;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
+      z-index: 50;
+      display: none;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+    .search-dropdown.open { display: block; }
+    .search-opt {
+      padding: 8px 12px;
+      cursor: pointer;
+      border-bottom: 1px solid #f1f5f9;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .search-opt:hover { background: #eff6ff; }
+
+    .topbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    /* Workspace */
+    .workspace {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+    }
+
+    /* Buttons & Inputs */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: #fff; border-color: var(--border); color: var(--text-main); }
+    .btn-secondary:hover { background: #f8fafc; }
+    .btn-emerald { background: var(--emerald); color: #fff; }
+    .btn-emerald:hover { filter: brightness(0.95); }
+    .btn-danger { background: var(--crimson); color: #fff; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .input, select, textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text-main);
+    }
+    .input:focus, select:focus { outline: none; border-color: var(--accent); }
+
+    /* Cards & Grids */
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .page-title { font-size: 20px; font-weight: 800; color: var(--text-main); }
+    .page-sub { font-size: 13px; color: var(--text-muted); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .kpi-label { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+    .kpi-val { font-size: 22px; font-weight: 800; margin: 6px 0 4px; color: var(--text-main); }
+    .kpi-foot { font-size: 11px; color: var(--text-muted); }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 18px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    /* Tables */
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      text-align: left;
+      padding: 10px 12px;
+      background: #f8fafc;
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 9px 12px;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: middle;
+    }
+    tr:hover td { background: #f8fafc; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--font-mono); }
+
+    /* Badges */
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .b-emerald { background: var(--emerald-bg); color: #047857; }
+    .b-amber { background: var(--amber-bg); color: #b45309; }
+    .b-crimson { background: var(--crimson-bg); color: #b91c1c; }
+    .b-blue { background: #eff6ff; color: #1d4ed8; }
+    .b-slate { background: #f1f5f9; color: #475569; }
+
+    /* Banner Notification */
+    .toast-bar {
+      display: none;
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      font-weight: 600;
+      font-size: 13px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .toast-bar.show { display: flex; }
+    .toast-ok { background: var(--emerald-bg); border: 1px solid #a7f3d0; color: #065f46; }
+    .toast-err { background: var(--crimson-bg); border: 1px solid #fecaca; color: #991b1b; }
+
+    /* ANIMA Period Grid */
+    .period-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+      gap: 12px;
+    }
+    .period-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .period-box.open { border-left: 4px solid var(--emerald); }
+    .period-box.closed { border-left: 4px solid var(--crimson); background: #fafafa; }
+
+    /* Tabs */
+    .tabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+    .tab-btn {
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    /* Dropzone */
+    .dropzone {
+      border: 2px dashed #94a3b8;
+      border-radius: 12px;
+      padding: 28px 20px;
+      text-align: center;
+      background: #f8fafc;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .dropzone:hover, .dropzone.drag { border-color: var(--accent); background: #eff6ff; }
+
+    /* Tooltip for SVG */
+    .svg-tip {
+      position: fixed;
+      pointer-events: none;
+      background: #0f172a;
+      color: #fff;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      z-index: 999;
+      display: none;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+    }
+
+    @media (max-width: 860px) {
+      .sidebar {
+        position: fixed;
+        top: 0; left: 0; bottom: 0;
+        transform: translateX(-100%);
+      }
+      .sidebar.open { transform: translateX(0); }
+      .menu-toggle { display: inline-flex; }
+    }
+    @media print {
+      .sidebar, .topbar, .no-print { display: none !important; }
+      body, .main-wrap, .workspace { height: auto; overflow: visible; background: #fff; }
+      .card { box-shadow: none; border: 1px solid #ccc; }
+    }
+  </style>
+</head>
+<body>
+  <div id="svgTip" class="svg-tip"></div>
+
+  <!-- SIDEBAR -->
+  <aside id="sidebar" class="sidebar">
+    <div class="sidebar-header">
+      <div class="brand-logo">R</div>
+      <div>
+        <div class="brand-title">RATIO ERP</div>
+        <div class="brand-sub">Contabilidad Pura &amp; KPIs</div>
+      </div>
+    </div>
+    <nav id="navMenu" class="nav-scroll"></nav>
+  </aside>
+
+  <!-- MAIN -->
+  <div class="main-wrap">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="menu-toggle" onclick="toggleSidebar()">☰ Menú</button>
+        <div class="pill-info">
+          <span class="dot-live"></span>
+          <span id="topCompany">Corporación Tecnológica Salvadoreña</span>
+          <span style="color:#94a3b8">|</span>
+          <span id="topPeriod" class="tabular">2026-12</span>
+        </div>
+        <div class="search-box">
+          <input id="quickSearch" type="text" placeholder="Ir a transacción (ej. BILANX, ANIMA)..." autocomplete="off" />
+          <div id="searchDropdown" class="search-dropdown"></div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-secondary btn-sm" onclick="exportBackupJSON()">⬇ Exportar JSON</button>
+        <button class="btn btn-primary btn-sm" onclick="navigate('ARCHIVUM')">⬆ Importar JSON</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <div id="toastBar" class="toast-bar">
+        <span id="toastMsg"></span>
+        <button class="btn btn-sm btn-secondary" onclick="hideToast()">Cerrar</button>
+      </div>
+      <div id="viewContainer"></div>
+    </main>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. SAFE STORAGE WRAPPER (Immune to about:srcdoc / CSP iframe restrictions)
+       ========================================================================= */
+    window._safeMemStore = {};
+    const safeStorage = {
+      getItem(key) {
+        try {
+          return window.localStorage.getItem(key);
+        } catch (e) {
+          return Object.prototype.hasOwnProperty.call(window._safeMemStore, key)
+            ? window._safeMemStore[key]
+            : null;
+        }
+      },
+      setItem(key, val) {
+        window._safeMemStore[key] = val;
+        try {
+          window.localStorage.setItem(key, val);
+        } catch (e) {
+          /* Fallback already stored in RAM */
+        }
+      },
+      removeItem(key) {
+        delete window._safeMemStore[key];
+        try {
+          window.localStorage.removeItem(key);
+        } catch (e) {}
+      }
+    };
+
+    /* =========================================================================
+       2. EXACT 481-ACCOUNT NIIF / EL SALVADOR CATALOG
+       ========================================================================= */
+    const RAW_CATALOG = `1|ACTIVO
+11|ACTIVO CORRIENTE
+1101|EFECTIVO Y EQUIVALENTE AL EFECTIVO
+110101|Caja General
+110102|Caja Chica
+110103|Efectivo En Bancos
+11010301|Cuentas Corrientes
+1101030101|Banco Agricola S.A. De C.V.
+1101030102|Banco Hsbc S.A. De C.V.
+11010302|Cuentas De Ahorros
+1101030201|Banco Agricola S.A. De C.V.
+1101030202|Banco Hsbc S.A. De C.V.
+11010303|Depositos A Plazo Fijo
+1101030301|Banco Agricola S.A. De C.V.
+1101030302|Banco Hsbc S.A. De C.V.
+11010304|cuentas en el extranjero
+1101030401|Banco de Bilbao
+1101030402|Banco Hsbc S.A. De C.V.
+1102|INVERSIONISTAS TEMPORALES
+110201|Acciones
+110202|Bonos
+110203|Cedulas Hipotecarias
+1103|DEUDORES COMERCIALES Y OTRAS CUENTAS POR COBRAR
+110301|Cuentas Por Cobrar Comerciales
+11030101|Documentos Y Cuentas De Clientes
+110302|Estimacion Para Cuenta De Dudoso Cobro (Cr)
+110303|Cuentas Por Cobrar No Comerciales
+11030301|Anticipo A Proveedores
+11030302|Cuentas Por Cobrar A Funcionarios Y Empleados
+11030303|Cuentas Por Cobrar De Transacciones No Usuales
+11030304|Otras Cuentas Por Cobrar
+1104|ACCIONISTAS
+110401|Acciones Suscritas No Pagadas
+1105|CUENTAS POR COBRAR ARRENDAMIENTOS FINANCIEROS
+110501|Arrendamiento Financieros Por Cobrar
+110502|Estimacion Para Cuentas De Cobro Dudoso (Cr)
+1106|IVA CREDITO FISCAL
+110601|Iva Compras Locales
+110602|Iva Importaciones
+1107|IVA RETENIDO
+1108|IVA PERCIBIDO
+1109|INVENTARIO
+110901|Inventario En Bodega Al Costo
+11090101|Equipos
+1109010101|Computadoras
+1109010102|Impresores
+1109010103|Ups Estabilizadores De Voltaje
+1109010104|Monitores
+11090102|Accesesorios Y Partes
+1109010201|Discos Duros
+1109010202|Disqueteras
+1109010203|Tarjetas De Video Y Sonido
+1109010204|Otros Accesorios
+110902|Estimacion Para Obsolescencia De Inventarios O De Lento Movimiento (Cr)
+110903|Pedidos En Transito
+110904|Mercaderias En Consignacion
+1110|TRANSACCIONES ENTRE PARTES RELACIONADAS
+111001|Directores, Ejecutivos Y Empleados
+111002|Compañias Afiliadas
+111003|Compañias Asociadas
+111004|Compañias Subsidiarias
+1111|GASTOS PAGADOS POR ANTICIPADOS
+111101|Primas De Seguros Aun No Vencidas
+111102|Rentas Aun No Incurridas Por I Muebles, Maquinaria Y Equipo Recibido Por Arrendamientos Operativos
+111103|Rentas Aun No Incurridas Por I Muebles, Maquinaria Y Equipo Recibido Por Arrendamientos Financiero
+111104|Papeleria Y Utiles En Existencias
+111105|Pago A Cuenta De Impuesto Sobre La Renta
+12|ACTIVO NO CORRIENTE
+1201|PROPIEDAD PLANTA Y EQUIPO
+120101|Activo Fijo Al Costo O Valuacion
+12010101|Terrenos
+1201010101|Terrenos Propios
+1201010102|Terrenos Bajo Arrendamientos Financiero
+12010102|Edificios
+1201010201|Edificion Propios
+1201010202|Edificios Bajo Arrendamiento Financiero
+12010103|Maquinaria Y Equipos
+1201010301|Maquinaria Y Equipos Propios
+1201010302|Maquinaria Y Equipos Bajo Arrendamiento Financiero
+12010104|Mobiliario Y Equipo
+1201010401|Mobiliario Y Equipo Propios
+1201010402|Mobiliario Y Equipo Bajo Arrendamiento Financiero
+12010105|Vehiculos
+1201010501|Vehiculos Propios
+1201010502|Vehiculos Bajo Arrendamiento Financiero
+1202|REVALUACIONES DE PROPIEDADES PLANTA Y EQUIPO
+120201|Reevaluacion De Terrenos
+120202|Reevaluacion De Edificios
+120203|Reevaluacion De Maquinaria Y Equpo
+120204|Reevaluacion De Mobiliario Y Equipo
+120205|Reevaluacion De Vehiculos
+1203|DEPRECIACION ACUMULADA
+12030102|Edificios
+1203010201|Edificion Propios
+1203010202|Edificios Bajo Arrendamiento Financiero
+12030103|Maquinaria Y Equipos
+1203010301|Maquinaria Y Equipos Propios
+1203010302|Maquinaria Y Equipos Bajo Arrendamiento Financiero
+12030104|Mobiliario Y Equipo
+1203010401|Mobiliario Y Equipo Propios
+1203010402|Mobiliario Y Equipo Bajo Arrendamiento Financiero
+12030105|Vehiculos
+1203010501|Vehiculos Propios
+1203010502|Vehiculos Bajo Arrendamiento Financiero
+1204|INVERSIONES PERMANENTES
+120401|Inversiones En Subsidiarias
+120402|Inversiones En Asociadas
+120403|Inversiones En Negocios En Conjunto
+1205|DEUDORES COMERCIALES Y OTRAS CUENTAS POR COBRAR A LARGO PLAZO
+120501|Cuentas Por Cobrar Comerciales A Largo Plazo
+12050101|Documentos Y Cuentas De Clientes Largo Plazao
+120502|Estimacion Para Cuentas De Cobro Dudoso A Largo Plazo (Cr)
+120503|Cuentas Por Cobrar No Comerciales A Largo Plazo
+12050301|Cuentas Por Cobrar A Funcionarios Y Empleados A Largo Plazo
+12050302|Cuentas Por Cobrar De Transacciones No Usuales A Largo Plazo
+12050303|Otras Cuentas Por Corbar A Largo Plazo
+1206|CUENTAS POR COBRAR ARRENDAMIENTO FINANCIERO A LARGO PLAZO
+120601|Arrendamiento Financiero A Largo Plazo
+120602|Estimacion Para Cuentas De Dudoso Cobro A Largo Plazo (Cr)
+1207|TRANSACCIONES ENTRE PARTES RELACIONADAS A LARGO PLAZO
+120701|Directores, Ejecutivos Y Empleados A Largo Plazo
+120702|Compañias Afiliadas A Largo Plazo
+120703|Compañias Asociadas A Largo Plazo
+120704|Compañias Subsidiarias A Largo Plazo
+1208|IMPUESTO SOBRE LA RENTA DIFERIDO - ACTIVO
+120801|Credito Impuesto Sobre La Renta Años Anteriores
+120802|Pagos Anticipados De Impuesto Sobre La Renta
+1209|ACTIVOS INTANGIBLES
+120901|Derechos De Llave
+12090101|Costo De Adquisicion De Derechos De Llave
+120902|Patentes Y Marcas De Fabrica
+12090201|Patentes
+12090202|Marcas
+120903|Concesiones Y Franquicias
+12090301|Concesiones
+12090302|Franquicias
+120904|Gastos De Legalizacion Y Organización
+12090401|Gastos De Legalizacion
+12090402|Gastos De Organización
+2|PASIVO
+21|PASIVO CORRIENTE
+2101|SOBREGIROS Y PRESTAMOS BANCARIOS
+210101|Sobregiros Bancarios
+21010101|Banco Agricola, S.A De C.V
+21010102|Banco Hsbc Salvadoreño S.A. De C.V.
+210102|Prestamos Bancarios A Corto Plazo
+21010201|Banco Agricola, S.A De C.V
+21010202|Banco Hsbc Salvadoreño S.A. De C.V.
+210103|Porcion Correinte De Prestamo Bancario A Largo Plazo
+21010301|Banco Agricola, S.A De C.V
+21010302|Banco Hsbc Salvadoreño S.A. De C.V.
+210104|Documentos Descontados
+21010401|Banco Agricola, S.A De C.V
+21010402|Banco Hsbc Salvadoreño S.A. De C.V.
+2102|ACREEDORES COMERCIALES
+210201|Acreedores Comerciales
+21020101|Proveedores Locales
+21020102|Proveedores Del Exterior
+210202|Documentos Por Pagar Comerciales
+21020201|Contratos A Corto Plazo
+21020202|Cartas De Credito
+2103|OBLIGACIONES POR ARRENDAMIENTO FINANCIERO PORCION CORRIENTE
+210301|Contratos Baja Arrendamiento Financieros
+2104|ACREEDORES DIVERSOS, RETENCIONES Y DESCUENTOS
+210401|Acreedores Diversos
+21040101|Anda
+21040102|Alcaldia Municipal
+21040103|Direccion Generar De Impuesto Internos
+21040104|Registro De Comercio
+210402|Retenciones
+21040201|Cotizaciones Al Seguro Social Salud
+21040202|Cotizacion A Fondos De Pensiones
+2104020201|Isss
+2104020202|Afp Crecer
+2104020203|Afp Confia
+21040203|Iva Retenido A Terceros
+21040204|Retenciones De Impuesto Sobre La Renta
+210403|Descuentos
+21040301|Ordenes De Descuentos De Bancos
+21040302|Descuentos De Vialidad A Empleados
+21040303|Ordenes De Descuentos De Procuraduria General
+21040304|Ordenes De Descuentos Fondo Social Para La Vivienda, Financimiento
+2105|BENEFICIOS A EMPLEADOS POR PAGAR
+210501|Beneficios A Corto Plazo Por Pagar
+21050101|Sueldos Y Salarios
+21050102|Comisiones
+21050103|Aguinaldos
+21050104|Vacaciones
+21050105|Bonificaciones
+21050106|Aportes Patronales Seguro Social Salud
+21050107|Aportes Patronales Afp Crecer
+21050108|Aportes Patronales Afp Confia
+210502|Beneficios Post Empleo Por Pagar
+21050201|Aportaciones Patronales Pensiones Gubernamentales
+2105020101|Instituto Nacional De Empleados Publicos
+21050202|Aportaciones Patronales Pensiones No Gubernamentales
+2105020201|Administradora De Fondos De Pensiones Crecer S.A.
+2105020202|Administradora De Fondos De Pensiones Confia S.A.
+21050203|Aportaciones Patronales Pensiones Multiempresa
+2105020301|Seguros Datales Por Pagar
+2106|IVA DEBITOS FISCALES
+210601|Por Ventas A Contribuyentes
+210602|Por Ventas A Consumidores Finales
+2107|ANTIPO DE PAGO A CUENTA
+210701|A Empleados
+210702|A Profesionales Eventuales
+210703|Intereses Sobre Depositos A Plazo
+210704|Sobre Premios
+210705|Sobre Dividendos
+2108|DIVIDENDOS POR PAGAR
+2109|CUENTAS POR PAGAR PARTES RELACIONADAS
+210901|Directores, Ejecutivos Y Empleados
+210902|Compañias Afiliadas
+210903|Compañias Asociadas
+210904|Compañias Subsidiarias
+2110|IMPUESTO SOBRE LA RENTA CORRIENTE POR PAGAR
+22|PASIVO NO CORRIENTE
+2201|PRESTAMO BANCARIOS A LARGO PLAZO
+220101|Banco Agricola S.A. De C.V.
+220102|Banco Hsbc S.A. De C.V.
+2202|OTROS PRESTAMOS A LARGO PLAZO
+220201|Hipotecarios
+220202|Prendarios
+2203|OBLIGACIONES BAJO ARRENDAMIENTO FINANCIEROS A LARGO PLAZO
+220301|Contratos Bajo Arrendamiento Financieros
+220302|Contratos Bajo Arrendamiento Operativo
+2204|ANTICIPO Y GARANTIAS A CLIENTES
+220401|Anticipos De Clientes
+220402|Garantias De Clientes
+2205|PROVISIONES PARA OBLIGACIONES LABORALES
+220501|Indemnizaciones
+220502|Renuncia Voluntaria
+220503|Vacaciones
+220504|Festejos Navideños
+220505|Otras Prsetaciones Al Personal (Bonos)
+2206|INTERESES MINORITARIOS
+220601|Interes De Accionistas Minoritarios
+3|PATRIMONIO NETO
+31|CAPITAL CONTABLE
+3101|CAPITAL SOCIAL
+310101|Capital Social Minimo
+31010101|Capital Social Minimo Pagado
+31010102|Capital Social Minimo No Pagado
+310102|Capital Social Variable
+31010201|Capital Social Variable Pagado
+31010202|Capital Social Variable No Pagado
+3102|DONACIONES
+310201|Accionistas
+310202|Terrenos
+3103|SUPERAVIT POR REEVALUACIONES DE PROPIEDADES, PLANTA Y EQUIPO, NO REALIZADO
+310301|Superavit Por Reevaluaciones De Activo, No Realizado
+31030101|Reevaluaciones De Terrenos
+31030102|Reevaluaciones De Edificios
+31030103|Reevaluaciones De Maquinarias Y Equipos
+31030104|Reevaluaciones De Mobiliario Y Equipo
+31030105|Reevaluaciones De Vehiculos
+3104|UTILIDADES POR APLICAR
+310401|De Ejercicios Anteriores
+310402|Del Presente Ejercicio
+3105|UTILIDADES RESTRINGIDAS
+310501|Reserva Legal
+3106|SUPERAVIT POR REEVALUACIONES DE PROPIEDADES, PLANTA Y EQUIPO, REALIZADO
+310601|Superavit Por Reevaluaciones De Activo, Realizado
+31060101|Reevaluaciones De Terrenos
+31060102|Reevaluaciones De Edificios
+31060103|Reevaluaciones De Maquinarias Y Equipos
+31060104|Reevaluaciones De Mobiliario Y Equipo
+31060105|Reevaluaciones De Vehiculos
+3107|PEDIDAS ACUMULADAS
+310701|De Ejercicios Anteriores
+310702|Del Presente Ejercicio
+4|CUENTAS DE RESULTADO DEUDORAS
+41|COSTOS Y GASTOS DE OPRACION
+4101|COSTOS DE VENTAS
+410101|Costos De Venta De Los Bienes
+4102|GASTOS DE DEPARTAMENTO DE ADMINISTRACION
+410201|Sueldos Y Prestaciones Laborales
+41020101|Sueldos Y Salarios
+41020102|Horas Extras
+41020103|Viaticos
+41020104|Aguinaldos
+41020105|Vacaciones
+41020106|Bonificaciones
+41020107|Atencion A Empleados
+41020108|Indemnizaciones
+41020109|Cuota Patronal Isss Salud
+41020110|Cuota Patronal Sap Pension
+41020111|Cuota Patronal Lfp Formacion Profesional
+41020112|Seguro De Vida
+41020113|Seguro Medico Hospitalarios
+41020114|Otras Prestaciones
+410202|Materiales E Suministros
+41020201|Papeleria Y Utiles
+41020202|Combustible Y Lubricantes
+41020203|Accesorios Para Equipo De Computacion
+41020204|Articulos De Aseo Y Limpieza
+41020205|Fotocopias
+41020206|Higienicos Y Sanitarios
+410203|Servicios Basicos
+41020301|Agua
+41020302|Energia Electrica
+41020303|Cominicaciones
+410204|Mantenimientos
+41020401|Mantenimientos De Edificios
+41020402|Mantenimientos De Maquinaria Y Equipo
+41020403|Mantenimientos De Mobiliario Y Equipo
+41020404|Mantenimiento De Vehiculos
+410205|Seguros
+41020501|Edificios
+41020502|Maquinaria Y Equipos
+41020503|Mobiliarioy Equipo
+41020504|Vehiculos
+410206|Depreciaciones
+41020601|Edificion Propios
+41020602|Edificios Bajo Arrendamiento Financiero
+41020603|Maquinaria Y Equipos Propios
+41020604|Maquinaria Y Equipos Bajo Arrendamiento Financiero
+41020605|Mobiliario Y Equipo Propios
+41020606|Mobiliario Y Equipo Bajo Arrendamiento Financiero
+41020607|Vehiculos Propios
+41020608|Vehiculos Bajo Arrendamiento Financiero
+41020609|Amortizacion De Derechos De Llaves
+41020610|Amortizacion De Patentes Y Marcas De Fabrica
+41020611|Amortizacion De Licencias Y Concesiones
+410207|Gastos Operativos
+41020701|Alquiler
+41020702|Impuestos Municipales
+41020703|Fovial
+41020704|Vigilancia
+41020705|Matriculas Y Derechos De Registros
+41020706|Suscripciones
+41020707|Cuentas Incobrables
+410208|Servicios Y Honorarios Profesionales
+41020801|Capacitacion Al Personal
+41020802|Consultoria
+41020803|Auditoria Externa
+41020804|Contabilidad
+4103|GASTOS DE VENTAS Y DISTRIBUCIÓN
+410301|Sueldos Y Salarios Laborales
+41030101|Sueldos Y Salarios
+41030102|Comisiones Sobre Ventas
+41030103|Comisiones Sobre Cobros
+41030104|Horas Extras
+41030105|Viaticos
+41030106|Aguinaldos
+41030107|Vacaciones
+41030108|Bonificaciones
+41030109|Atencion A Empleados
+41030110|Indemnizaciones
+41030111|Cuota Patronal Isss Salud
+41030112|Cuota Patronal Sap Pension
+41030113|Cuota Patronal Lfp Formacion Profesional
+41030114|Seguro De Vida
+41030115|Seguro Medico Hospitalarios
+41030116|Otras Prestaciones
+410302|Materiales E Suministros
+41030201|Papeleria Y Utiles
+41030202|Combustible Y Lubricantes
+41030203|Material De Empaque
+41030204|Articulos De Aseo Y Limpieza
+41030205|Fotocopias
+41030206|Higienicos Y Sanitarios
+410303|Servicios Basicos
+41030301|Agua
+41030302|Energia Electrica
+41030303|Comunicaciones
+410304|Mantenimientos
+41030401|Mantenimientos De Edificios
+41030402|Mantenimientos De Maquinaria Y Equipo
+41030403|Mantenimientos De Mobiliario Y Equipo
+41030404|Mantenimientos De Vehiculos
+410305|Seguros
+41030501|Edificios
+41030502|Maquinarias Y Equipo
+41030503|Mobiliarios Y Equipo
+41030504|Vehiculos
+410306|Depreciaciones Y Amortizaciones
+41030601|Edificion Propios
+41030602|Edificios Bajo Arrendamiento Financiero
+41030603|Maquinaria Y Equipos Propios
+41030604|Maquinaria Y Equipos Bajo Arrendamiento Financiero
+41030605|Mobiliario Y Equipo Propios Arrendamiento Financiero
+41030606|Mobiliario Y Equipo Bajo Arrendamiento Financiero
+41030607|Vehiculos Propios
+41030608|Vehiculos Bajo Arrendamiento Financiero
+41030609|Amortizacion De Derechos De Llaves
+41030610|Amortizacion De Patentes Y Marcas De Fabrica
+41030611|Amortizacion De Licencias Y Concesiones
+410307|Gastos Operativos
+41030701|Alquileres
+41030702|Fovial
+41030703|Gastos De Viaje
+41030704|Vigiliancia
+41030705|Publicidad
+41030706|Atencion Al Cliente
+41030707|Cuentas Incobrables
+410308|Servicios Y Honorarios Profesionales
+41030801|Capacitacion Al Personal
+41030802|Consultoria
+41030803|Convenciones
+41030804|Seminarios
+4104|COMPRAS
+410401|Compra de equipos
+41040101|Computadoras
+41040102|Impresores
+41040103|Ups Estabilizadores De Voltaje
+41040104|Monitores
+410402|Compra de accesorios y partes
+41040201|Discos Duros
+41040202|Disqueteras
+41040203|Tarjetas De Video Y Sonido
+41040204|Otros Accesorios
+4105|GASTOS SOBRE COMPRAS
+4106|DEVOLUCIONES SOBRE COMRPAS (CR)
+4107|REBAJAS SOBRE COMPRAS (CR)
+42|GASTOS DE NO OPERACIÓN
+4201|GASTOS FINANCIEROS
+420101|Intereses
+420102|Comisiones Bancarias
+420103|Diferenciales Cambiarios
+4202|GASTOS NO DEDUCIBLES
+420201|Diferenciales De Iva
+420202|Gastos Exejericio
+43|RESULTADOS EXTRAORINARIO
+4301|GASTOS EN VENTAS, INTERCAMBIOS Y RETIRO DE ACTIVO
+430101|Gastos De Ventas De Activos
+430102|Gastos De Intercambios De Activos
+430103|Gastos En Retiros De Activos
+4302|GASTOS DE SINIESTROS
+430201|Gastos Por Terrremotos
+430202|Gastos Por Inundaciones
+430203|Gastos Por Incendios
+44|OPERACIONES EN DISCONTINUACION DEUDORAS
+4401|GASTOS DE OPERACIÓN EN DISCONTINUACION
+45|GASTOS DE IMPUESTO SOBRE LA RENTA
+4501|GASTOS DE IMPUESTO SOBRE LA RENTA CORRIENTE
+5|CUENTAS DE RESULTADO ACREEDORAS
+51|INGRESOS DE ACTIVIDADES ORDINARIAS
+5101|VENTA DE BIENES
+510101|Venta De Equipos
+51010101|Computadoras
+51010102|Impresores
+51010103|Ups Estabilizadores De Voltaje
+51010104|Monitores
+510102|Venta De Accesorios Y Partes
+51010201|Discos Duros
+51010202|Disqueteras
+51010203|Tarjetas De Video Y Sonido
+51010204|Otros Accesorio
+5102|PRESTACION DE SERVICIOS
+510201|Reparacion De Computadoras
+510202|Mantenimiento De Computadoras
+510203|Acctualizaciones De Computadoras
+510204|Honorarios De Diseño, Configuracion E Instalacion De Pag. Web
+5103|DEVOLUCIONES SOBRE VENTAS (CR)
+5104|REBAJAS SOBRE VENTAS (CR)
+52|INGRESOS DE NO OPERACIÓN
+5201|INGRESOS FINANCIEROS
+520101|Intereses
+520102|Comisiones Bancarias
+520103|Diferenciales Cambiarios
+5202|DIVIDENDOS GANADOS
+520201|Dividendos Devengados Por Inversiones
+5203|OTROS INGRESOS
+520301|Intereses Por Conversion
+520302|Ingresos Por Activo Dados En Arrendamientos Financieros
+53|RESULTADOS EXTRAORDINARIOS ACREEDORES
+5301|INGRESOS EN VENTAS E INTERCAMBIOS DE ACTIVOS
+530101|Ganancias De Ventas De Activos
+530102|Ganancia En Intercambio De Activos
+54|OPERACIONES EN DISCONTINUACION ACREEDORAS
+5401|INGRESOS DE OPERACIONES EN DISCONTINUACION
+6|CUENTAS LIQUIDADORAS DE RESULTADOS
+61|CUENTAS DE CIERRES
+6101|UTILIDAD O PERDIDAD
+7|CUENTAS DE MEMORANDUM DEUDORAS
+71|CUENTAS DE ORDEN DEUDORAS
+7101|CUENTAS DE ORDEN
+8|CUENTAS DE MEMORANDUM ACREEDORAS
+81|CUENTAS DE ORDEN ACREEDORAS
+8101|CONTRAPARTE CUENTAS DE ORDEN`;
+
+    function parseDefaultAccounts() {
+      return RAW_CATALOG.trim().split("\n").map(line => {
+        const [code, name] = line.split("|");
+        const c = code.trim();
+        const cls = c[0];
+        return {
+          code: c,
+          name: name.trim(),
+          cls,
+          postable: c.length >= 6
+        };
+      });
+    }
+
+    /* =========================================================================
+       3. NAVIGATION & MODULE DEFINITIONS
+       ========================================================================= */
+    const MODULES = [
+      {
+        title: "OCULUS · Cockpit & KPIs",
+        items: [
+          { id: "PULSUS", sub: "Tablero de KPIs y Gráficos" },
+          { id: "FLUXUS", sub: "Flujo de Caja y Tesorería" },
+          { id: "VIGILIA", sub: "Centro de Alertas" }
+        ]
+      },
+      {
+        title: "CODEX · Libro Mayor (G/L)",
+        items: [
+          { id: "NOMENCLATOR", sub: "Plan de Cuentas (481)" },
+          { id: "DIARIUM", sub: "Asiento Contable Manual" },
+          { id: "REGESTUM", sub: "Consulta Diario y Mayor" },
+          { id: "REVOCATIO", sub: "Anulación / Contra-Asiento" },
+          { id: "BILANX", sub: "Balance y Resultados" }
+        ]
+      },
+      {
+        title: "SOLUTIO · Acreedores (AP)",
+        items: [
+          { id: "CREDITORES", sub: "Maestro de Proveedores" },
+          { id: "OBLIGATIO", sub: "Facturas por Pagar" },
+          { id: "MORA", sub: "Antigüedad (Aging AP)" },
+          { id: "EXPENSA", sub: "Liquidación de Pagos" }
+        ]
+      },
+      {
+        title: "FIDES · Deudores (AR)",
+        items: [
+          { id: "DEBITORES", sub: "Maestro de Clientes" },
+          { id: "EMISSIO", sub: "Facturas de Venta" },
+          { id: "PENDENTIA", sub: "Cartera y Antigüedad (AR)" },
+          { id: "PERCEPTIO", sub: "Aplicación de Cobros" }
+        ]
+      },
+      {
+        title: "DOMINIUM · Activos Fijos",
+        items: [
+          { id: "INVENTARIUM", sub: "Maestro de Activos" },
+          { id: "ATTRITIO", sub: "Depreciación Mensual" },
+          { id: "MUTATIO", sub: "Bajas y Retiros" }
+        ]
+      },
+      {
+        title: "SALARIUM · Planilla & RH",
+        badge: "FASE 2",
+        items: [
+          { id: "SALARIUM", sub: "Nómina y Prestaciones (Próx.)" }
+        ]
+      },
+      {
+        title: "ORDO · Configuración",
+        items: [
+          { id: "ANIMA", sub: "Períodos y Años Fiscales" },
+          { id: "SOCIETAS", sub: "Sociedades y Moneda" },
+          { id: "ARCHIVUM", sub: "Respaldo JSON Compartido" }
+        ]
+      }
+    ];
+
+    const ALL_TX = MODULES.flatMap(m => m.items.map(i => ({ ...i, mod: m.title })));
+
+    /* =========================================================================
+       4. STATE & DEMO SEED
+       ========================================================================= */
+    const STORAGE_KEY = "ratio_erp_v2_selfcontained";
+
+    function createSeedState() {
+      const periods2025 = {};
+      const periods2026 = {};
+      for (let m = 1; m <= 12; m++) {
+        const mm = String(m).padStart(2, "0");
+        periods2025[mm] = "closed";
+        periods2026[mm] = "open";
+      }
+
+      return {
+        activeCompanyId: "SV01",
+        lastSync: "Datos iniciales cargados",
+        companies: [
+          {
+            id: "SV01",
+            name: "Corporación Tecnológica Salvadoreña, S.A. de C.V.",
+            nit: "0614-180522-104-9",
+            nrc: "314892-4",
+            currency: "$"
+          }
+        ],
+        fiscalYears: {
+          "2025": periods2025,
+          "2026": periods2026
+        },
+        accounts: parseDefaultAccounts(),
+        vendors: [
+          { id: "PRV-01", name: "Distribuidora Mayorista S.A.", nit: "0614-010215-101-2", days: 30, expAcc: "41040101" },
+          { id: "PRV-02", name: "CAESS Energía El Salvador", nit: "0614-120898-001-5", days: 15, expAcc: "41020302" },
+          { id: "PRV-03", name: "Inmobiliaria Centroamérica", nit: "0614-220410-103-8", days: 30, expAcc: "41020701" }
+        ],
+        customers: [
+          { id: "CLI-01", name: "Grupo Financiero Cuscatlán", nit: "0614-050300-102-1", limit: 25000, days: 30 },
+          { id: "CLI-02", name: "Almacenes Simán S.A. de C.V.", nit: "0614-110985-002-7", limit: 15000, days: 30 },
+          { id: "CLI-03", name: "Industrias La Constancia", nit: "0614-190770-001-0", limit: 20000, days: 15 }
+        ],
+        assets: [
+          {
+            id: "ACT-001",
+            name: "Servidor Dell PowerEdge R750",
+            cat: "MAQ",
+            acqDate: "2026-01-15",
+            cost: 12000,
+            lifeMonths: 48,
+            salvage: 1200,
+            accDep: 225,
+            status: "active"
+          },
+          {
+            id: "ACT-002",
+            name: "Estaciones de Trabajo Ejecutivas (x8)",
+            cat: "MOB",
+            acqDate: "2026-02-01",
+            cost: 6400,
+            lifeMonths: 60,
+            salvage: 400,
+            accDep: 100,
+            status: "active"
+          },
+          {
+            id: "ACT-003",
+            name: "Panel Pick-Up Reparto 4x2",
+            cat: "VEH",
+            acqDate: "2026-03-10",
+            cost: 24000,
+            lifeMonths: 60,
+            salvage: 2400,
+            accDep: 360,
+            status: "active"
+          }
+        ],
+        journal: [
+          {
+            docId: "DOC-2026-0001",
+            date: "2026-01-05",
+            module: "CODEX",
+            desc: "Aporte inicial de capital social y apertura de cuenta bancaria",
+            status: "active",
+            lines: [
+              { acc: "1101030101", debit: 85000, credit: 0 },
+              { acc: "31010101", debit: 0, credit: 85000 }
+            ]
+          },
+          {
+            docId: "DOC-2026-0002",
+            date: "2026-02-10",
+            module: "DOMINIUM",
+            desc: "Adquisición de Propiedad Planta y Equipo inicial",
+            status: "active",
+            lines: [
+              { acc: "1201010301", debit: 12000, credit: 0 },
+              { acc: "1201010401", debit: 6400, credit: 0 },
+              { acc: "1201010501", debit: 24000, credit: 0 },
+              { acc: "1101030101", debit: 0, credit: 42400 }
+            ]
+          },
+          {
+            docId: "DOC-2026-0003",
+            date: "2026-10-12",
+            module: "FIDES",
+            desc: "Factura CCF-1041 · Venta de equipos y servidores",
+            status: "active",
+            lines: [
+              { acc: "11030101", debit: 18080, credit: 0 },
+              { acc: "51010101", debit: 0, credit: 16000 },
+              { acc: "210601", debit: 0, credit: 2080 }
+            ]
+          },
+          {
+            docId: "DOC-2026-0004",
+            date: "2026-11-03",
+            module: "SOLUTIO",
+            desc: "Compra CCF-8821 · Inventario de computadoras",
+            status: "active",
+            lines: [
+              { acc: "41040101", debit: 7200, credit: 0 },
+              { acc: "110601", debit: 936, credit: 0 },
+              { acc: "21020101", debit: 0, credit: 8136 }
+            ]
+          },
+          {
+            docId: "DOC-2026-0005",
+            date: "2026-11-20",
+            module: "FIDES",
+            desc: "Factura CCF-1089 · Mantenimiento y soporte empresarial",
+            status: "active",
+            lines: [
+              { acc: "11030101", debit: 9605, credit: 0 },
+              { acc: "510202", debit: 0, credit: 8500 },
+              { acc: "210601", debit: 0, credit: 1105 }
+            ]
+          },
+          {
+            docId: "DOC-2026-0006",
+            date: "2026-12-02",
+            module: "SOLUTIO",
+            desc: "Factura CCF-4410 · Alquiler oficinas y energía eléctrica",
+            status: "active",
+            lines: [
+              { acc: "41020701", debit: 1800, credit: 0 },
+              { acc: "41020302", debit: 450, credit: 0 },
+              { acc: "110601", debit: 292.50, credit: 0 },
+              { acc: "21020101", debit: 0, credit: 2542.50 }
+            ]
+          }
+        ],
+        apInvoices: [
+          { id: "AP-1001", vendorId: "PRV-01", ref: "CCF-8821", date: "2026-11-03", due: "2026-12-03", total: 8136, paid: 0 },
+          { id: "AP-1002", vendorId: "PRV-03", ref: "CCF-4410", date: "2026-12-02", due: "2027-01-01", total: 2542.50, paid: 0 }
+        ],
+        arInvoices: [
+          { id: "AR-2001", customerId: "CLI-01", ref: "CCF-1041", date: "2026-10-12", due: "2026-11-11", total: 18080, collected: 10000 },
+          { id: "AR-2002", customerId: "CLI-02", ref: "CCF-1089", date: "2026-11-20", due: "2026-12-20", total: 9605, collected: 0 }
+        ]
+      };
+    }
+
+    let STATE = loadState();
+    let currentView = "PULSUS";
+    let bilanxTab = "BG";
+    let hideZeroBilanx = true;
+    let pendingBackupData = null;
+
+    function loadState() {
+      const raw = safeStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.accounts) && Array.isArray(parsed.journal)) {
+            return parsed;
+          }
+        } catch (e) {}
+      }
+      const seed = createSeedState();
+      safeStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+      return seed;
+    }
+
+    function saveState() {
+      safeStorage.setItem(STORAGE_KEY, JSON.stringify(STATE));
+      updateTopbar();
+    }
+
+    /* =========================================================================
+       5. ACCOUNTING ENGINE HELPERS
+       ========================================================================= */
+    function fmtMoney(n) {
+      const comp = STATE.companies.find(c => c.id === STATE.activeCompanyId) || STATE.companies[0];
+      const sym = comp ? comp.currency : "$";
+      const val = Number(n || 0);
+      return sym + val.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function getAccount(code) {
+      return STATE.accounts.find(a => a.code === code) || { code, name: "Cuenta " + code, cls: code[0] };
+    }
+
+    function isPeriodOpen(dateStr) {
+      if (!dateStr || dateStr.length < 7) return false;
+      const year = dateStr.slice(0, 4);
+      const month = dateStr.slice(5, 7);
+      const fy = STATE.fiscalYears[year];
+      if (!fy) return false;
+      return fy[month] === "open";
+    }
+
+    function postJournalEntry({ date, module, desc, lines }) {
+      if (!isPeriodOpen(date)) {
+        const ym = date ? date.slice(0, 7) : "inválida";
+        showToast(`BLOQUEO ANIMA: El período contable ${ym} está CERRADO o no existe. Ábrelo en ORDO → ANIMA.`, true);
+        return null;
+      }
+      const cleanLines = lines
+        .map(l => ({
+          acc: String(l.acc).trim(),
+          debit: Math.round((Number(l.debit) || 0) * 100) / 100,
+          credit: Math.round((Number(l.credit) || 0) * 100) / 100
+        }))
+        .filter(l => l.debit > 0 || l.credit > 0);
+
+      if (cleanLines.length < 2) {
+        showToast("El asiento debe tener al menos dos líneas válidas.", true);
+        return null;
+      }
+
+      const sumD = cleanLines.reduce((s, l) => s + l.debit, 0);
+      const sumC = cleanLines.reduce((s, l) => s + l.credit, 0);
+      if (Math.abs(sumD - sumC) > 0.009) {
+        showToast(`Asiento descuadrado: Debe (${fmtMoney(sumD)}) ≠ Haber (${fmtMoney(sumC)}).`, true);
+        return null;
+      }
+
+      const year = date.slice(0, 4);
+      const seq = String(STATE.journal.length + 1).padStart(4, "0");
+      const doc = {
+        docId: `DOC-${year}-${seq}`,
+        date,
+        module,
+        desc,
+        status: "active",
+        lines: cleanLines
+      };
+      STATE.journal.unshift(doc);
+      saveState();
+      return doc;
+    }
+
+    function computeBalances(dateFrom = "", dateTo = "") {
+      const map = {};
+      STATE.accounts.forEach(a => {
+        map[a.code] = { debit: 0, credit: 0 };
+      });
+      STATE.journal.forEach(doc => {
+        if (doc.status !== "active") return;
+        if (dateFrom && doc.date < dateFrom) return;
+        if (dateTo && doc.date > dateTo) return;
+        doc.lines.forEach(l => {
+          if (!map[l.acc]) map[l.acc] = { debit: 0, credit: 0 };
+          map[l.acc].debit += l.debit;
+          map[l.acc].credit += l.credit;
+        });
+      });
+      return map;
+    }
+
+    function getPrefixBalance(prefix, balMap) {
+      let d = 0, c = 0;
+      Object.keys(balMap).forEach(code => {
+        if (code.startsWith(prefix)) {
+          d += balMap[code].debit;
+          c += balMap[code].credit;
+        }
+      });
+      const cls = prefix[0];
+      // Normal debit: 1 (Activo), 4 (Costos/Gastos), 7 (Orden Deudora)
+      if (cls === "1" || cls === "4" || cls === "7") return d - c;
+      // Normal credit: 2 (Pasivo), 3 (Patrimonio), 5 (Ingresos), 8 (Orden Acreedora)
+      return c - d;
+    }
+
+    function computeFinancialKPIs() {
+      const bal = computeBalances();
+      const activoCorriente = getPrefixBalance("11", bal);
+      const activoNoCorriente = getPrefixBalance("12", bal);
+      const totalActivo = activoCorriente + activoNoCorriente;
+      const pasivoCorriente = getPrefixBalance("21", bal);
+      const pasivoNoCorriente = getPrefixBalance("22", bal);
+      const totalPasivo = pasivoCorriente + pasivoNoCorriente;
+      const patrimonioBase = getPrefixBalance("3", bal);
+
+      // NIIF El Salvador: Clase 5 Ingresos - Clase 4 Costos y Gastos
+      const ingresos = getPrefixBalance("5", bal);
+      const costosGastos = getPrefixBalance("4", bal);
+      const utilidadNeta = ingresos - costosGastos;
+
+      const bancos = getPrefixBalance("1101", bal);
+      const cxc = getPrefixBalance("110301", bal);
+      const cxp = getPrefixBalance("210201", bal);
+      const depGasto = getPrefixBalance("410206", bal) + getPrefixBalance("410306", bal);
+      const ebitda = utilidadNeta + depGasto;
+
+      const liquidez = pasivoCorriente > 0 ? (activoCorriente / pasivoCorriente) : 0;
+      const margenEbitda = ingresos > 0 ? ((ebitda / ingresos) * 100) : 0;
+      const dso = ingresos > 0 ? Math.round((cxc / ingresos) * 365) : 0;
+      const costoBase = getPrefixBalance("4101", bal) + getPrefixBalance("4104", bal);
+      const dpo = costoBase > 0 ? Math.round((cxp / costoBase) * 365) : 0;
+
+      return {
+        bal,
+        activoCorriente,
+        activoNoCorriente,
+        totalActivo,
+        pasivoCorriente,
+        pasivoNoCorriente,
+        totalPasivo,
+        patrimonioBase,
+        ingresos,
+        costosGastos,
+        utilidadNeta,
+        bancos,
+        cxc,
+        cxp,
+        ebitda,
+        liquidez,
+        margenEbitda,
+        dso,
+        dpo
+      };
+    }
+
+    /* =========================================================================
+       6. UI NAVIGATION, SEARCH & TOASTS
+       ========================================================================= */
+    function renderSidebar() {
+      const nav = document.getElementById("navMenu");
+      nav.innerHTML = MODULES.map(m => `
+        <div class="mod-group">
+          <div class="mod-title">
+            <span>${m.title}</span>
+            ${m.badge ? `<span class="badge-phase">${m.badge}</span>` : ""}
+          </div>
+          ${m.items.map(it => `
+            <button class="nav-item ${currentView === it.id ? "active" : ""}" onclick="navigate('${it.id}')">
+              <div>
+                <span class="nav-latin">${it.id}</span>
+                <span class="nav-desc">${it.sub}</span>
+              </div>
+              <span style="opacity:0.45;font-size:12px">›</span>
+            </button>
+          `).join("")}
+        </div>
+      `).join("");
+    }
+
+    function navigate(txId) {
+      currentView = txId;
+      document.getElementById("sidebar").classList.remove("open");
+      renderSidebar();
+      renderView();
+    }
+
+    function toggleSidebar() {
+      document.getElementById("sidebar").classList.toggle("open");
+    }
+
+    function updateTopbar() {
+      const comp = STATE.companies.find(c => c.id === STATE.activeCompanyId) || STATE.companies[0];
+      document.getElementById("topCompany").textContent = comp ? comp.name : "RATIO ERP";
+      const openYears = Object.keys(STATE.fiscalYears).sort().reverse();
+      const y = openYears[0] || "2026";
+      const openMonths = Object.keys(STATE.fiscalYears[y] || {}).filter(m => STATE.fiscalYears[y][m] === "open").sort();
+      const m = openMonths[openMonths.length - 1] || "12";
+      document.getElementById("topPeriod").textContent = `${y}-${m} (Abierto)`;
+    }
+
+    function showToast(msg, isError = false) {
+      const bar = document.getElementById("toastBar");
+      bar.className = "toast-bar show " + (isError ? "toast-err" : "toast-ok");
+      document.getElementById("toastMsg").textContent = msg;
+    }
+
+    function hideToast() {
+      document.getElementById("toastBar").className = "toast-bar";
+    }
+
+    // Quick Search Setup
+    const qInput = document.getElementById("quickSearch");
+    const qDrop = document.getElementById("searchDropdown");
+    qInput.addEventListener("input", () => {
+      const q = qInput.value.trim().toLowerCase();
+      if (!q) { qDrop.classList.remove("open"); return; }
+      const matches = ALL_TX.filter(t =>
+        t.id.toLowerCase().includes(q) || t.sub.toLowerCase().includes(q) || t.mod.toLowerCase().includes(q)
+      );
+      if (!matches.length) { qDrop.classList.remove("open"); return; }
+      qDrop.innerHTML = matches.map(m => `
+        <div class="search-opt" onclick="selectSearchTx('${m.id}')">
+          <div>
+            <strong>${m.id}</strong> <span style="color:#64748b;font-size:12px">— ${m.sub}</span>
+          </div>
+          <span class="badge b-blue">${m.mod.split("·")[0].trim()}</span>
+        </div>
+      `).join("");
+      qDrop.classList.add("open");
+    });
+    qInput.addEventListener("keydown", e => {
+      if (e.key === "Enter") {
+        const q = qInput.value.trim().toLowerCase();
+        const exact = ALL_TX.find(t => t.id.toLowerCase() === q) ||
+                      ALL_TX.find(t => t.id.toLowerCase().includes(q) || t.sub.toLowerCase().includes(q));
+        if (exact) selectSearchTx(exact.id);
+      }
+    });
+    document.addEventListener("click", e => {
+      if (!e.target.closest(".search-box")) qDrop.classList.remove("open");
+    });
+    function selectSearchTx(id) {
+      qInput.value = "";
+      qDrop.classList.remove("open");
+      navigate(id);
+    }
+
+    /* =========================================================================
+       7. PURE NATIVE SVG CHARTS & TOOLTIP
+       ========================================================================= */
+    function bindSvgTooltips() {
+      const tip = document.getElementById("svgTip");
+      document.querySelectorAll("[data-tip]").forEach(el => {
+        el.addEventListener("mousemove", e => {
+          tip.textContent = el.getAttribute("data-tip");
+          tip.style.display = "block";
+          tip.style.left = (e.clientX + 12) + "px";
+          tip.style.top = (e.clientY - 28) + "px";
+        });
+        el.addEventListener("mouseleave", () => {
+          tip.style.display = "none";
+        });
+      });
+    }
+
+    function buildBarChartSVG(kpis) {
+      const items = [
+        { label: "Ingresos (Cl. 5)", val: Math.max(0, kpis.ingresos), color: "#10b981" },
+        { label: "Costos/Gastos (Cl. 4)", val: Math.max(0, kpis.costosGastos), color: "#f59e0b" },
+        { label: "EBITDA", val: Math.max(0, kpis.ebitda), color: "#0070f2" },
+        { label: "Utilidad Neta", val: Math.max(0, kpis.utilidadNeta), color: "#6366f1" }
+      ];
+      const maxVal = Math.max(...items.map(i => i.val), 100);
+      const w = 440, h = 210, padL = 55, padB = 34, padT = 20;
+      const chartH = h - padB - padT;
+      const barW = 54, gap = 34;
+
+      let gridLines = "";
+      for (let step = 0; step <= 4; step++) {
+        const y = padT + (chartH * step) / 4;
+        const val = Math.round(maxVal * (1 - step / 4));
+        gridLines += `
+          <line x1="${padL}" y1="${y}" x2="${w - 15}" y2="${y}" stroke="#e2e8f0" stroke-dasharray="3,3" />
+          <text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="10" fill="#64748b">$${val.toLocaleString()}</text>
+        `;
+      }
+
+      let bars = "";
+      items.forEach((it, idx) => {
+        const x = padL + 20 + idx * (barW + gap);
+        const bh = (it.val / maxVal) * chartH;
+        const y = padT + (chartH - bh);
+        bars += `
+          <rect x="${x}" y="${y}" width="${barW}" height="${Math.max(bh, 2)}" rx="6" fill="${it.color}"
+                style="cursor:pointer;transition:opacity 0.15s"
+                data-tip="${it.label}: ${fmtMoney(it.val)}" />
+          <text x="${x + barW / 2}" y="${h - 14}" text-anchor="middle" font-size="10" font-weight="600" fill="#334155">
+            ${it.label.split(" ")[0]}
+          </text>
+        `;
+      });
+
+      return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:215px;display:block">${gridLines}${bars}</svg>`;
+    }
+
+    function buildDonutChartSVG(kpis) {
+      const slices = [
+        { label: "Activos Totales", val: Math.max(0, kpis.totalActivo), color: "#0070f2" },
+        { label: "Pasivos Totales", val: Math.max(0, kpis.totalPasivo), color: "#ef4444" },
+        { label: "Patrimonio + Utilidad", val: Math.max(0, kpis.patrimonioBase + kpis.utilidadNeta), color: "#10b981" }
+      ];
+      const sum = slices.reduce((s, x) => s + x.val, 0) || 1;
+      const cx = 105, cy = 105, r = 72, strokeW = 24;
+      const circ = 2 * Math.PI * r;
+      let offset = 0;
+
+      const arcs = slices.map(sl => {
+        const dash = (sl.val / sum) * circ;
+        const el = `
+          <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${sl.color}" stroke-width="${strokeW}"
+                  stroke-dasharray="${dash} ${circ - dash}" stroke-dashoffset="${-offset}"
+                  transform="rotate(-90 ${cx} ${cy})" style="cursor:pointer"
+                  data-tip="${sl.label}: ${fmtMoney(sl.val)} (${((sl.val / sum) * 100).toFixed(1)}%)" />
+        `;
+        offset += dash;
+        return el;
+      }).join("");
+
+      const legend = slices.map((sl, i) => `
+        <g transform="translate(215, ${48 + i * 42})">
+          <rect width="12" height="12" rx="3" fill="${sl.color}" />
+          <text x="18" y="10" font-size="12" font-weight="700" fill="#0f172a">${sl.label}</text>
+          <text x="18" y="25" font-size="11" fill="#64748b">${fmtMoney(sl.val)}</text>
+        </g>
+      `).join("");
+
+      return `
+        <svg viewBox="0 0 420 210" style="width:100%;height:215px;display:block">
+          ${arcs}
+          <text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="11" fill="#64748b">Balance</text>
+          <text x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="13" font-weight="800" fill="#0f172a">${fmtMoney(kpis.totalActivo)}</text>
+          ${legend}
+        </svg>
+      `;
+    }
+
+    /* =========================================================================
+       8. VIEW RENDERERS (ALL 7 MODULES)
+       ========================================================================= */
+    function renderView() {
+      const container = document.getElementById("viewContainer");
+      const kpis = computeFinancialKPIs();
+
+      switch (currentView) {
+        case "PULSUS":
+          container.innerHTML = `
+            <div class="page-header">
+              <div>
+                <div class="page-title">PULSUS · Cockpit Financiero &amp; KPIs</div>
+                <div class="page-sub">Indicadores en tiempo real alimentados por el Diario Único (Estructura NIIF El Salvador)</div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="btn btn-secondary" onclick="navigate('BILANX')">Ver Balance General</button>
+                <button class="btn btn-primary" onclick="navigate('DIARIUM')">+ Nuevo Asiento</button>
+              </div>
+            </div>
+
+            <div class="kpi-grid">
+              <div class="kpi-card">
+                <div class="kpi-label">Liquidez Corriente</div>
+                <div class="kpi-val tabular">${kpis.liquidez.toFixed(2)}x</div>
+                <div class="kpi-foot"><span class="badge ${kpis.liquidez >= 1.5 ? "b-emerald" : "b-amber"}">${kpis.liquidez >= 1.5 ? "Óptima (≥1.5x)" : "Vigilar"}</span></div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">Saldo en Efectivo y Bancos</div>
+                <div class="kpi-val tabular">${fmtMoney(kpis.bancos)}</div>
+                <div class="kpi-foot">Cuenta Mayor 1101</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">Utilidad Neta del Ejercicio</div>
+                <div class="kpi-val tabular" style="color:${kpis.utilidadNeta >= 0 ? "var(--emerald)" : "var(--crimson)"}">${fmtMoney(kpis.utilidadNeta)}</div>
+                <div class="kpi-foot">Ingresos Cl. 5 − Gastos Cl. 4</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">Margen EBITDA</div>
+                <div class="kpi-val tabular">${kpis.margenEbitda.toFixed(1)}%</div>
+                <div class="kpi-foot">EBITDA: ${fmtMoney(kpis.ebitda)}</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">DSO · Días Promedio Cobro</div>
+                <div class="kpi-val tabular">${kpis.dso} días</div>
+                <div class="kpi-foot">Cartera CxC: ${fmtMoney(kpis.cxc)}</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">DPO · Días Promedio Pago</div>
+                <div class="kpi-val tabular">${kpis.dpo} días</div>
+                <div class="kpi-foot">Saldo CxP: ${fmtMoney(kpis.cxp)}</div>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-title">Resultados Operativos (Ingresos vs. Costos y Gastos)</div>
+                ${buildBarChartSVG(kpis)}
+              </div>
+              <div class="card">
+                <div class="card-title">Estructura Patrimonial (NIIF)</div>
+                ${buildDonutChartSVG(kpis)}
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title">
+                <span>Últimos Documentos Contables en CODEX</span>
+                <button class="btn btn-sm btn-secondary" onclick="navigate('REGESTUM')">Ver Diario Completo</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Documento</th>
+                      <th>Fecha</th>
+                      <th>Módulo</th>
+                      <th>Concepto</th>
+                      <th class="num">Importe</th>
+                      <th>Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${STATE.journal.slice(0, 6).map(d => {
+                      const tot = d.lines.reduce((s, l) => s + l.debit, 0);
+                      return `
+                        <tr>
+                          <td class="tabular"><strong>${d.docId}</strong></td>
+                          <td class="tabular">${d.date}</td>
+                          <td><span class="badge b-blue">${d.module}</span></td>
+                          <td>${d.desc}</td>
+                          <td class="num">${fmtMoney(tot)}</td>
+                          <td><span class="badge ${d.status === "active" ? "b-emerald" : "b-crimson"}">${d.status === "active" ? "Contabilizado" : "Anulado"}</span></td>
+                        </tr>
+                      `;
+                    }).join("")}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          `;
+          bindSvgTooltips();
+          break;
+
+        case "FLUXUS":
+          const cobrado = STATE.arInvoices.reduce((s, i) => s + i.collected, 0);
+          const porCobrar = STATE.arInvoices.reduce((s, i) => s + (i.total - i.collected), 0);
+          const pagado = STATE.apInvoices.reduce((s, i) => s + i.paid, 0);
+          const porPagar = STATE.apInvoices.reduce((s, i) => s + (i.total - i.paid), 0);
+          const flujoProyectado = kpis.bancos + porCobrar - porPagar;
+
+          container.innerHTML = `
+            <div class="page-header">
+              <div>
+                <div class="page-title">FLUXUS · Flujo de Caja y Tesorería</div>
+                <div class="page-sub">Posición de liquidez inmediata y proyección de entradas/salidas</div>
+              </div>
+            </div>
+            <div class="kpi-grid">
+              <div class="kpi-card">
+                <div class="kpi-label">Disponibilidad en Bancos (1101)</div>
+                <div class="kpi-val tabular">${fmtMoney(kpis.bancos)}</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">Entradas por Cobrar (FIDES)</div>
+                <div class="kpi-val tabular" style="color:var(--emerald)">+${fmtMoney(porCobrar)}</div>
+                <div class="kpi-foot">Cobrado acumulado: ${fmtMoney(cobrado)}</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">Salidas por Pagar (SOLUTIO)</div>
+                <div class="kpi-val tabular" style="color:var(--crimson)">-${fmtMoney(porPagar)}</div>
+                <div class="kpi-foot">Pagado acumulado: ${fmtMoney(pagado)}</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">Flujo Neto Proyectado</div>
+                <div class="kpi-val tabular">${fmtMoney(flujoProyectado)}</div>
+                <div class="kpi-foot">Bancos + CxC − CxP</div>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-title">Cobros Pendientes (FIDES)</div>
+                <table>
+                  <thead><tr><th>Factura</th><th>Cliente</th><th>Vence</th><th class="num">Pendiente</th></tr></thead>
+                  <tbody>
+                    ${STATE.arInvoices.filter(i => i.total > i.collected).map(i => {
+                      const c = STATE.customers.find(x => x.id === i.customerId);
+                      return `<tr><td class="tabular">${i.ref}</td><td>${c ? c.name : i.customerId}</td><td class="tabular">${i.due}</td><td class="num">${fmtMoney(i.total - i.collected)}</td></tr>`;
+                    }).join("") || `<tr><td colspan="4">Sin cobros pendientes</td></tr>`}
+                  </tbody>
+                </table>
+              </div>
+              <div class="card">
+                <div class="card-title">Pagos Programados (SOLUTIO)</div>
+                <table>
+                  <thead><tr><th>Factura</th><th>Proveedor</th><th>Vence</th><th class="num">Pendiente</th></tr></thead>
+                  <tbody>
+                    ${STATE.apInvoices.filter(i => i.total > i.paid).map(i => {
+                      const v = STATE.vendors.find(x => x.id === i.vendorId);
+                      return `<tr><td class="tabular">${i.ref}</td><td>${v ? v.name : i.vendorId}</td><td class="tabular">${i.due}</td><td class="num">${fmtMoney(i.total - i.paid)}</td></tr>`;
+                    }).join("") || `<tr><td colspan="4">Sin pagos pendientes</td></tr>`}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          `;
+          break;
+
+        case "VIGILIA":
+          const today = "2026-12-08";
+          const overdueAR = STATE.arInvoices.filter(i => (i.total - i.collected) > 0 && i.due < today);
+          const overdueAP = STATE.apInvoices.filter(i => (i.total - i.paid) > 0 && i.due < today);
+          const overLimit = STATE.customers.filter(c => {
+            const bal = STATE.arInvoices.filter(i => i.customerId === c.id).reduce((s, i) => s + (i.total - i.collected), 0);
+            return bal > c.limit;
+          });
+
+          container.innerHTML = `
+            <div class="page-header">
+              <div>
+                <div class="page-title">VIGILIA · Centro de Alertas y Control</div>
+                <div class="page-sub">Supervisión automática de morosidad, límites de crédito y estado de períodos</div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-title">Alertas Activas del Sistema</div>
+              <div style="display:flex;flex-direction:column;gap:10px">
+                ${overdueAR.map(i => `
+                  <div class="toast-bar show toast-err" style="margin:0">
+                    <span>[FIDES] Factura de cliente <strong>${i.ref}</strong> vencida desde ${i.due} — Saldo: ${fmtMoney(i.total - i.collected)}</span>
+                    <button class="btn btn-sm btn-secondary" onclick="navigate('PERCEPTIO')">Gestionar Cobro</button>
+                  </div>
+                `).join("")}
+                ${overdueAP.map(i => `
+                  <div class="toast-bar show toast-err" style="margin:0">
+                    <span>[SOLUTIO] Factura de proveedor <strong>${i.ref}</strong> vencida desde ${i.due} — Saldo: ${fmtMoney(i.total - i.paid)}</span>
+                    <button class="btn btn-sm btn-secondary" onclick="navigate('EXPENSA')">Programar Pago</button>
+                  </div>
+                `).join("")}
+                ${overLimit.map(c => `
+                  <div class="toast-bar show toast-err" style="margin:0">
+                    <span>[CRÉDITO] Cliente <strong>${c.name}</strong> excede su límite autorizado (${fmtMoney(c.limit)})</span>
+                    <button class="btn btn-sm btn-secondary" onclick="navigate('DEBITORES')">Revisar Límite</button>
+                  </div>
+                `).join("")}
+                ${(!overdueAR.length && !overdueAP.length && !overLimit.length)
+                  ? `<div class="toast-bar show toast-ok" style="margin:0"><span>Sin alertas críticas pendientes. Cartera y obligaciones bajo control.</span></div>`
+                  : ""}
+              </div>
+            </div>
+          `;
+          break;
+
+        case "NOMENCLATOR":
+          renderNomenclator(container);
+          break;
+
+        case "DIARIUM":
+          renderDiarium(container);
+          break;
+
+        case "REGESTUM":
+          renderRegestum(container);
+          break;
+
+        case "REVOCATIO":
+          renderRevocatio(container);
+          break;
+
+        case "BILANX":
+          renderBilanx(container, kpis);
+          break;
+
+        case "CREDITORES":
+          renderCreditores(container);
+          break;
+
+        case "OBLIGATIO":
+          renderObligatio(container);
+          break;
+
+        case "MORA":
+          renderMora(container);
+          break;
+
+        case "EXPENSA":
+          renderExpensa(container);
+          break;
+
+        case "DEBITORES":
+          renderDebitores(container);
+          break;
+
+        case "EMISSIO":
+          renderEmissio(container);
+          break;
+
+        case "PENDENTIA":
+          renderPendentia(container);
+          break;
+
+        case "PERCEPTIO":
+          renderPerceptio(container);
+          break;
+
+        case "INVENTARIUM":
+          renderInventarium(container);
+          break;
+
+        case "ATTRITIO":
+          renderAttritio(container);
+          break;
+
+        case "MUTATIO":
+          renderMutatio(container);
+          break;
+
+        case "SALARIUM":
+          container.innerHTML = `
+            <div class="page-header">
+              <div>
+                <div class="page-title">SALARIUM · Planilla y Recursos Humanos <span class="badge b-amber">FASE 2</span></div>
+                <div class="page-sub">Módulo estructural reservado en el Diario Único y enlazado al catálogo NIIF</div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-title">Arquitectura Preparada para Fase 2</div>
+              <p style="color:var(--text-muted);margin-bottom:14px">
+                El catálogo oficial ya contiene todas las cuentas de pasivo laboral y retenciones de El Salvador listas para la integración automática de nómina:
+              </p>
+              <div class="kpi-grid">
+                <div class="kpi-card">
+                  <div class="kpi-label">PERSONAE</div>
+                  <div class="kpi-val" style="font-size:16px">Expediente de Personal</div>
+                  <div class="kpi-foot">Altas, salarios base y centros de costo</div>
+                </div>
+                <div class="kpi-card">
+                  <div class="kpi-label">STIPENDIUM</div>
+                  <div class="kpi-val" style="font-size:16px">Cálculo ISSS / AFP / Renta</div>
+                  <div class="kpi-foot">Cuentas 2104020201 (ISSS), 2104020202 (AFP Crecer), 2104020203 (AFP Confía)</div>
+                </div>
+                <div class="kpi-card">
+                  <div class="kpi-label">ALLOCATIO</div>
+                  <div class="kpi-val" style="font-size:16px">Provisión a CODEX</div>
+                  <div class="kpi-foot">Sueldos por Pagar 21050101 y Gastos 41020101 / 41030101</div>
+                </div>
+              </div>
+            </div>
+          `;
+          break;
+
+        case "ANIMA":
+          renderAnima(container);
+          break;
+
+        case "SOCIETAS":
+          renderSocietas(container);
+          break;
+
+        case "ARCHIVUM":
+          renderArchivum(container);
+          break;
+      }
+    }
+
+    /* =========================================================================
+       9. CODEX VIEWS (NOMENCLATOR, DIARIUM, REGESTUM, REVOCATIO, BILANX)
+       ========================================================================= */
+    function renderNomenclator(container) {
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <div class="page-title">NOMENCLATOR · Plan de Cuentas Oficial</div>
+            <div class="page-sub">${STATE.accounts.length} cuentas cargadas · Estructura NIIF El Salvador</div>
+          </div>
+          <button class="btn btn-secondary" onclick="exportAccountsCSV()">⬇ Exportar CSV</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Agregar o Actualizar Cuenta Contable</div>
+          <div class="form-grid">
+            <div class="field">
+              <label>Código de Cuenta</label>
+              <input id="accCode" class="input tabular" placeholder="Ej. 1101030103" />
+            </div>
+            <div class="field">
+              <label>Nombre de la Cuenta</label>
+              <input id="accName" class="input" placeholder="Ej. Banco Promerica Cta. Corriente" />
+            </div>
+            <div class="field" style="display:flex;align-items:flex-end">
+              <button class="btn btn-primary" style="width:100%" onclick="saveAccount()">Guardar Cuenta</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="form-grid">
+            <div class="field">
+              <label>Buscar por código o nombre</label>
+              <input id="accSearch" class="input" placeholder="Filtrar catálogo..." oninput="filterNomenclator()" />
+            </div>
+            <div class="field">
+              <label>Filtrar por Clase</label>
+              <select id="accClassFilter" onchange="filterNomenclator()">
+                <option value="">Todas las clases (1 - 8)</option>
+                <option value="1">1 · Activo</option>
+                <option value="2">2 · Pasivo</option>
+                <option value="3">3 · Patrimonio Neto</option>
+                <option value="4">4 · Cuentas de Resultado Deudoras (Costos/Gastos)</option>
+                <option value="5">5 · Cuentas de Resultado Acreedoras (Ingresos)</option>
+                <option value="6">6 · Cuentas Liquidadoras</option>
+                <option value="7">7 · Memorándum Deudoras</option>
+                <option value="8">8 · Memorándum Acreedoras</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrap" style="max-height:520px;overflow-y:auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>Código</th>
+                  <th>Descripción Jerárquica</th>
+                  <th>Clase</th>
+                  <th>Nivel</th>
+                </tr>
+              </thead>
+              <tbody id="nomBody"></tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      filterNomenclator();
+    }
+
+    function filterNomenclator() {
+      const q = (document.getElementById("accSearch")?.value || "").toLowerCase();
+      const cls = document.getElementById("accClassFilter")?.value || "";
+      const list = STATE.accounts.filter(a => {
+        if (cls && a.cls !== cls) return false;
+        if (q && !a.code.toLowerCase().includes(q) && !a.name.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      const tbody = document.getElementById("nomBody");
+      if (!tbody) return;
+      tbody.innerHTML = list.map(a => {
+        const indent = Math.max(0, (a.code.length - 1) * 8);
+        const isBold = a.code.length <= 4;
+        return `
+          <tr>
+            <td class="tabular" style="font-weight:${isBold ? "700" : "400"}">${a.code}</td>
+            <td style="padding-left:${12 + indent}px;font-weight:${isBold ? "700" : "400"}">${a.name}</td>
+            <td><span class="badge b-slate">Clase ${a.cls}</span></td>
+            <td>${a.code.length <= 4 ? "Agrupación" : "Detalle"}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function saveAccount() {
+      const code = document.getElementById("accCode").value.trim();
+      const name = document.getElementById("accName").value.trim();
+      if (!code || !name || !/^[1-8]\d*$/.test(code)) {
+        showToast("Ingresa un código numérico válido (iniciando en 1..8) y el nombre de la cuenta.", true);
+        return;
+      }
+      const idx = STATE.accounts.findIndex(a => a.code === code);
+      const obj = { code, name, cls: code[0], postable: code.length >= 6 };
+      if (idx >= 0) STATE.accounts[idx] = obj;
+      else {
+        STATE.accounts.push(obj);
+        STATE.accounts.sort((a, b) => a.code.localeCompare(b.code));
+      }
+      saveState();
+      showToast(`Cuenta ${code} — ${name} guardada en NOMENCLATOR.`);
+      renderView();
+    }
+
+    function exportAccountsCSV() {
+      const csv = ["Codigo,Nombre,Clase"].concat(STATE.accounts.map(a => `"${a.code}","${a.name}","${a.cls}"`)).join("\n");
+      downloadText(csv, "NOMENCLATOR_Catalogo_481.csv", "text/csv;charset=utf-8;");
+    }
+
+    // DIARIUM (Manual Double Entry)
+    let diariumLines = [
+      { acc: "1101030101", debit: 0, credit: 0 },
+      { acc: "51010101", debit: 0, credit: 0 }
+    ];
+
+    function renderDiarium(container) {
+      const accOpts = STATE.accounts
+        .filter(a => a.code.length >= 6)
+        .map(a => `<option value="${a.code}">${a.code} — ${a.name}</option>`)
+        .join("");
+
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <div class="page-title">DIARIUM · Registro de Asiento Manual</div>
+            <div class="page-sub">Captura de póliza contable con validación estricta de partida doble y control de período ANIMA</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="form-grid">
+            <div class="field">
+              <label>Fecha Contable</label>
+              <input id="diaDate" type="date" class="input tabular" value="2026-12-08" />
+            </div>
+            <div class="field" style="grid-column: span 2">
+              <label>Concepto / Glosa del Comprobante</label>
+              <input id="diaDesc" class="input" placeholder="Ej. Provisión de servicios profesionales del mes..." />
+            </div>
+          </div>
+
+          <div class="table-wrap" style="margin:14px 0">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:48%">Cuenta Contable</th>
+                  <th class="num">Debe ($)</th>
+                  <th class="num">Haber ($)</th>
+                  <th style="width:60px"></th>
+                </tr>
+              </thead>
+              <tbody id="diaLinesBody">
+                ${diariumLines.map((l, idx) => `
+                  <tr>
+                    <td>
+                      <select class="input" onchange="diariumLines[${idx}].acc = this.value">
+                        ${STATE.accounts.filter(a => a.code.length >= 6).map(a =>
+                          `<option value="${a.code}" ${a.code === l.acc ? "selected" : ""}>${a.code} — ${a.name}</option>`
+                        ).join("")}
+                      </select>
+                    </td>
+                    <td><input type="number" step="0.01" min="0" class="input num" value="${l.debit || ""}" oninput="updateDiaLine(${idx}, 'debit', this.value)" /></td>
+                    <td><input type="number" step="0.01" min="0" class="input num" value="${l.credit || ""}" oninput="updateDiaLine(${idx}, 'credit', this.value)" /></td>
+                    <td><button class="btn btn-sm btn-secondary" onclick="removeDiaLine(${idx})">✕</button></td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+            <button class="btn btn-secondary" onclick="addDiaLine()">+ Agregar Línea</button>
+            <div id="diaTotalsBox" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"></div>
+            <button class="btn btn-primary" onclick="submitDiarium()">Contabilizar Asiento</button>
+          </div>
+        </div>
+      `;
+      updateDiaTotalsUI();
+    }
+
+    function updateDiaLine(idx, field, val) {
+      diariumLines[idx][field] = parseFloat(val) || 0;
+      updateDiaTotalsUI();
+    }
+    function addDiaLine() {
+      diariumLines.push({ acc: "1101030101", debit: 0, credit: 0 });
+      renderView();
+    }
+    function removeDiaLine(idx) {
+      if (diariumLines.length <= 2) return;
+      diariumLines.splice(idx, 1);
+      renderView();
+    }
+    function updateDiaTotalsUI() {
+      const d = diariumLines.reduce((s, l) => s + (Number(l.debit) || 0), 0);
+      const c = diariumLines.reduce((s, l) => s + (Number(l.credit) || 0), 0);
+      const diff = Math.abs(d - c);
+      const box = document.getElementById("diaTotalsBox");
+      if (!box) return;
+      box.innerHTML = `
+        <span class="tabular">Debe: <strong>${fmtMoney(d)}</strong></span>
+        <span class="tabular">Haber: <strong>${fmtMoney(c)}</strong></span>
+        <span class="badge ${diff < 0.01 && d > 0 ? "b-emerald" : "b-amber"}">
+          ${diff < 0.01 && d > 0 ? "Cuadrado" : "Diferencia: " + fmtMoney(diff)}
+        </span>
+      `;
+    }
+    function submitDiarium() {
+      const date = document.getElementById("diaDate").value;
+      const desc = document.getElementById("diaDesc").value.trim() || "Asiento manual CODEX";
+      const doc = postJournalEntry({ date, module: "CODEX", desc, lines: diariumLines });
+      if (doc) {
+        diariumLines = [
+          { acc: "1101030101", debit: 0, credit: 0 },
+          { acc: "51010101", debit: 0, credit: 0 }
+        ];
+        showToast(`Comprobante ${doc.docId} contabilizado exitosamente.`);
+        navigate("REGESTUM");
+      }
+    }
+
+    // REGESTUM (Journal & General Ledger Inquiry)
+    function renderRegestum(container) {
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <div class="page-title">REGESTUM · Consulta de Diario y Libro Mayor</div>
+            <div class="page-sub">Historial auditado de todas las partidas generadas por los módulos</div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-secondary" onclick="window.print()">🖨 Imprimir</button>
+            <button class="btn btn-secondary" onclick="exportJournalCSV()">⬇ Exportar CSV</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="form-grid">
+            <div class="field">
+              <label>Filtrar por Cuenta (Código)</label>
+              <input id="regAcc" class="input tabular" placeholder="Ej. 1101 o 21020101" oninput="filterRegestum()" />
+            </div>
+            <div class="field">
+              <label>Desde Fecha</label>
+              <input id="regFrom" type="date" class="input" onchange="filterRegestum()" />
+            </div>
+            <div class="field">
+              <label>Hasta Fecha</label>
+              <input id="regTo" type="date" class="input" onchange="filterRegestum()" />
+            </div>
+            <div class="field">
+              <label>Módulo Origen</label>
+              <select id="regMod" onchange="filterRegestum()">
+                <option value="">Todos</option>
+                <option value="CODEX">CODEX</option>
+                <option value="SOLUTIO">SOLUTIO</option>
+                <option value="FIDES">FIDES</option>
+                <option value="DOMINIUM">DOMINIUM</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="regList"></div>
+        </div>
+      `;
+      filterRegestum();
+    }
+
+    function filterRegestum() {
+      const acc = (document.getElementById("regAcc")?.value || "").trim();
+      const from = document.getElementById("regFrom")?.value || "";
+      const to = document.getElementById("regTo")?.value || "";
+      const mod = document.getElementById("regMod")?.value || "";
+
+      const docs = STATE.journal.filter(d => {
+        if (from && d.date < from) return false;
+        if (to && d.date > to) return false;
+        if (mod && d.module !== mod) return false;
+        if (acc && !d.lines.some(l => l.acc.startsWith(acc))) return false;
+        return true;
+      });
+
+      const el = document.getElementById("regList");
+      if (!el) return;
+      el.innerHTML = docs.map(d => `
+        <div style="border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:12px;background:${d.status === "reversed" ? "#fef2f2" : "#fff"}">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
+            <div>
+              <strong class="tabular">${d.docId}</strong> · <span class="tabular">${d.date}</span> · <span class="badge b-blue">${d.module}</span>
+              <span style="margin-left:8px;font-weight:600">${d.desc}</span>
+            </div>
+            <span class="badge ${d.status === "active" ? "b-emerald" : "b-crimson"}">${d.status === "active" ? "Vigente" : "Anulado"}</span>
+          </div>
+          <table>
+            <thead><tr><th>Cuenta</th><th>Nombre</th><th class="num">Debe</th><th class="num">Haber</th></tr></thead>
+            <tbody>
+              ${d.lines.map(l => `
+                <tr>
+                  <td class="tabular">${l.acc}</td>
+                  <td>${getAccount(l.acc).name}</td>
+                  <td class="num">${l.debit ? fmtMoney(l.debit) : ""}</td>
+                  <td class="num">${l.credit ? fmtMoney(l.credit) : ""}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `).join("") || `<p style="color:var(--text-muted)">No hay asientos que coincidan con el filtro.</p>`;
+    }
+
+    function exportJournalCSV() {
+      const rows = ["Documento,Fecha,Modulo,Concepto,Estado,Cuenta,NombreCuenta,Debe,Haber"];
+      STATE.journal.forEach(d => {
+        d.lines.forEach(l => {
+          rows.push(`"${d.docId}","${d.date}","${d.module}","${d.desc}","${d.status}","${l.acc}","${getAccount(l.acc).name}",${l.debit},${l.credit}`);
+        });
+      });
+      downloadText(rows.join("\n"), "REGESTUM_Diario_General.csv", "text/csv;charset=utf-8;");
+    }
+
+    // REVOCATIO (Reversal)
+    function renderRevocatio(container) {
+      const activeDocs = STATE.journal.filter(d => d.status === "active");
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <div class="page-title">REVOCATIO · Anulación mediante Contra-Asiento</div>
+            <div class="page-sub">Reversa formalmente documentos contables invirtiendo Debe y Haber sin borrar la pista de auditoría</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="form-grid">
+            <div class="field">
+              <label>Seleccionar Documento Vigente</label>
+              <select id="revDocId">
+                ${activeDocs.map(d => `<option value="${d.docId}">${d.docId} (${d.date}) — ${d.desc}</option>`).join("")}
+              </select>
+            </div>
+            <div class="field">
+              <label>Fecha de Reversa</label>
+              <input id="revDate" type="date" class="input tabular" value="2026-12-08" />
+            </div>
+            <div class="field" style="display:flex;align-items:flex-end">
+              <button class="btn btn-danger" style="width:100%" onclick="executeRevocatio()">Ejecutar Contra-Asiento</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function executeRevocatio() {
+      const docId = document.getElementById("revDocId").value;
+      const revDate = document.getElementById("revDate").value;
+      const orig = STATE.journal.find(d => d.docId === docId);
+      if (!orig) return;
+
+      const invLines = orig.lines.map(l => ({ acc: l.acc, debit: l.credit, credit: l.debit }));
+      const revDoc = postJournalEntry({
+        date: revDate,
+        module: "CODEX",
+        desc: `REVOCATIO · Contra-asiento de anulación de ${orig.docId}`,
+        lines: invLines
+      });
+      if (revDoc) {
+        orig.status = "reversed";
+        saveState();
+        showToast(`Documento ${orig.docId} anulado mediante contra-asiento ${revDoc.docId}.`);
+        renderView();
+      }
+    }
+
+    // BILANX (Financial Statements)
+    function renderBilanx(container, kpis) {
+      const bal = kpis.bal;
+      const rows = STATE.accounts.map(a => {
+        const s = getPrefixBalance(a.code, bal);
+        return { ...a, balance: s, debit: bal[a.code]?.debit || 0, credit: bal[a.code]?.credit || 0 };
+      });
+
+      const filteredRows = hideZeroBilanx ? rows.filter(r => Math.abs(r.balance) > 0.004 || r.debit > 0 || r.credit > 0) : rows;
+
+      let content = "";
+      if (bilanxTab === "BG") {
+        const bgAccounts = filteredRows.filter(r => ["1", "2", "3"].includes(r.cls));
+        content = `
+          <div class="kpi-grid">
+            <div class="kpi-card"><div class="kpi-label">Total Activos (Cl. 1)</div><div class="kpi-val tabular">${fmtMoney(kpis.totalActivo)}</div></div>
+            <div class="kpi-card"><div class="kpi-label">Total Pasivos (Cl. 2)</div><div class="kpi-val tabular">${fmtMoney(kpis.totalPasivo)}</div></div>
+            <div class="kpi-card"><div class="kpi-label">Patrimonio + Utilidad Ejercicio</div><div class="kpi-val tabular">${fmtMoney(kpis.patrimonioBase + kpis.utilidadNeta)}</div></div>
+          </div>
+          <table>
+            <thead><tr><th>Código</th><th>Cuenta de Balance</th><th class="num">Saldo Acumulado</th></tr></thead>
+            <tbody>
+              ${bgAccounts.map(r => `
+                <tr style="font-weight:${r.code.length <= 4 ? "700" : "400"}">
+                  <td class="tabular">${r.code}</td>
+                  <td style="padding-left:${12 + (r.code.length - 1) * 7}px">${r.name}</td>
+                  <td class="num">${fmtMoney(r.balance)}</td>
+                </tr>
+              `).join("")}
+              <tr style="background:#eff6ff;font-weight:800">
+                <td class="tabular">310402</td>
+                <td>Utilidad / (Pérdida) del Presente Ejercicio (Cl. 5 − Cl. 4)</td>
+                <td class="num">${fmtMoney(kpis.utilidadNeta)}</td>
+              </tr>
+            </tbody>
+          </table>
+        `;
+      } else if (bilanxTab === "ER") {
+        const erAccounts = filteredRows.filter(r => ["4", "5"].includes(r.cls));
+        content = `
+          <div class="kpi-grid">
+            <div class="kpi-card"><div class="kpi-label">Ingresos Totales (Clase 5)</div><div class="kpi-val tabular" style="color:var(--emerald)">${fmtMoney(kpis.ingresos)}</div></div>
+            <div class="kpi-card"><div class="kpi-label">Costos y Gastos (Clase 4)</div><div class="kpi-val tabular" style="color:var(--crimson)">${fmtMoney(kpis.costosGastos)}</div></div>
+            <div class="kpi-card"><div class="kpi-label">Resultado Neto (5 − 4)</div><div class="kpi-val tabular">${fmtMoney(kpis.utilidadNeta)}</div></div>
+          </div>
+          <table>
+            <thead><tr><th>Código</th><th>Cuenta de Resultados</th><th class="num">Saldo</th></tr></thead>
+            <tbody>
+              ${erAccounts.map(r => `
+                <tr style="font-weight:${r.code.length <= 4 ? "700" : "400"}">
+                  <td class="tabular">${r.code}</td>
+                  <td style="padding-left:${12 + (r.code.length - 1) * 7}px">${r.name}</td>
+                  <td class="num">${fmtMoney(r.balance)}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        `;
+      } else {
+        const detailRows = filteredRows.filter(r => r.code.length >= 6);
+        const totD = detailRows.reduce((s, r) => s + r.debit, 0);
+        const totC = detailRows.reduce((s, r) => s + r.credit, 0);
+        content = `
+          <table>
+            <thead><tr><th>Código</th><th>Cuenta de Detalle</th><th class="num">Mov. Debe</th><th class="num">Mov. Haber</th><th class="num">Saldo</th></tr></thead>
+            <tbody>
+              ${detailRows.map(r => `
+                <tr>
+                  <td class="tabular">${r.code}</td>
+                  <td>${r.name}</td>
+                  <td class="num">${fmtMoney(r.debit)}</td>
+                  <td class="num">${fmtMoney(r.credit)}</td>
+                  <td class="num">${fmtMoney(r.balance)}</td>
+                </tr>
+              `).join("")}
+              <tr style="background:#f8fafc;font-weight:800">
+                <td colspan="2">TOTALES BALANZA DE COMPROBACIÓN</td>
+                <td class="num">${fmtMoney(totD)}</td>
+                <td class="num">${fmtMoney(totC)}</td>
+                <td class="num">—</td>
+              </tr>
+            </tbody>
+          </table>
+        `;
+      }
+
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <div class="page-title">BILANX · Estados Financieros NIIF</div>
+            <div class="page-sub">Generados directamente desde los saldos del Diario Único</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap" class="no-print">
+            <label style="font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px;cursor:pointer">
+              <input type="checkbox" ${hideZeroBilanx ? "checked" : ""} onchange="hideZeroBilanx=this.checked;renderView()" />
+              Ocultar cuentas en $0.00
+            </label>
+            <button class="btn btn-secondary" onclick="window.print()">🖨 Imprimir / PDF</button>
+          </div>
+        </div>
+        <div class="tabs no-print">
+          <button class="tab-btn ${bilanxTab === "BG" ? "active" : ""}" onclick="bilanxTab='BG';renderView()">Balance General</button>
+          <button class="tab-btn ${bilanxTab === "ER" ? "active" : ""}" onclick="bilanxTab='ER';renderView()">Estado de Resultados</button>
+          <button class="tab-btn ${bilanxTab === "BC" ? "active" : ""}" onclick="bilanxTab='BC';renderView()">Balanza de Comprobación</button>
+        </div>
+        <div class="card"><div class="table-wrap">${content}</div></div>
+      `;
+    }
+
+    /* =========================================================================
+       10. SOLUTIO VIEWS (AP: CREDITORES, OBLIGATIO, MORA, EXPENSA)
+       ========================================================================= */
+    function renderCreditores(container) {
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <div class="page-title">CREDITORES · Maestro de Proveedores</div>
+            <div class="page-sub">Registro de acreedores locales y del exterior</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Nuevo Proveedor</div>
+          <div class="form-grid">
+            <div class="field"><label>Razón Social</label><input id="prvName" class="input" placeholder="Ej. Soluciones Cloud S.A." /></div>
+            <div class="field"><label>NIT / NRC</label><input id="prvNit" class="input tabular" placeholder="0614-000000-000-0" /></div>
+            <div class="field"><label>Días Crédito</label><input id="prvDays" type="number" class="input tabular" value="30" /></div>
+            <div class="field">
+              <label>Cuenta Gasto/Compra por Defecto</label>
+              <select id="prvAcc">
+                ${STATE.accounts.filter(a => a.cls === "4" && a.code.length >= 6).map(a => `<option value="${a.code}">${a.code} — ${a.name}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="addVendor()">Guardar Proveedor</button>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Código</th><th>Proveedor</th><th>NIT / NRC</th><th>Plazo</th><th>Cuenta Gasto</th></tr></thead>
+              <tbody>
+                ${STATE.vendors.map(v => `
+                  <tr>
+                    <td class="tabular"><strong>${v.id}</strong></td>
+                    <td>${v.name}</td>
+                    <td class="tabular">${v.nit}</td>
+                    <td>${v.days} días</td>
+                    <td class="tabular">${v.expAcc} — ${getAccount(v.expAcc).name}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function addVendor() {
+      const name = document.getElementById("prvName").value.trim();
+      const nit = document.getElementById("prvNit").value.trim();
+      const days = parseInt(document.getElementById("prvDays").value, 10) || 30;
+      const expAcc = document.getElementById("prvAcc").value;
+      if (!name) return showToast("Ingresa el nombre del proveedor.", true);
+      const id = "PRV-" + String(STATE.vendors.length + 1).padStart(2, "0");
+      STATE.vendors.push({ id, name, nit, days, expAcc });
+      saveState();
+      showToast(`Proveedor ${id} (${name}) creado.`);
+      renderView();
+    }
+
+    /* ===== OBLIGATIO: Contabilización Asistida por JSON (DTE El Salvador / genérico) ===== */
+    let OBJ = null;   // factura parseada
+    let obCfg = null; // configuración de la contabilización asistida
+    const obEsc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const obDigits = s => String(s || "").replace(/[^0-9a-zA-Z]/g, "").toLowerCase();
+    const obR2 = n => Math.round((Number(n) || 0) * 100) / 100;
+    const DTE_TIPOS = { "01": "Factura Consumidor Final", "03": "Comprobante de Crédito Fiscal", "05": "Nota de Crédito", "14": "Factura de Sujeto Excluido" };
+
+    const OB_RULES = [
+      [/computad|laptop|servidor|server|notebook|workstation|desktop|impresora|tablet|switch|router|equipo inform/i, "1201010301"],
+      [/mobiliario|escritorio|silla|archivero|estante|mueble/i, "1201010401"],
+      [/veh[ií]culo|automotor|camioneta|motocicleta|pick ?up/i, "1201010501"],
+      [/combustible|gasolina|di[eé]sel|diesel|lubricante/i, "41020202"],
+      [/energ[ií]a el[eé]ctrica|energia|kwh|distribuidora el[eé]ctrica/i, "41020302"],
+      [/\bagua\b|acueducto|anda\b/i, "41020301"],
+      [/telecomunic|telefon|internet|tigo|claro|movistar|comunicaciones/i, "41020303"],
+      [/papeler|[uú]tiles|resma|tinta|toner|t[oó]ner/i, "41020201"],
+      [/auditor/i, "41020803"],
+      [/honorario|consultor|asesor[ií]a|servicios profesionales/i, "41020802"],
+      [/alquiler|arrendamiento/i, "41020701"]
+    ];
+    function suggestAccount(inv) {
+      const hay = inv.items.map(i => i.desc).join(" | ") + " | " + (inv.emisor.actividad || "");
+      for (const [re, code] of OB_RULES) if (re.test(inv.items.map(i => i.desc).join(" | "))) return { code, why: "descripción de ítems" };
+      for (const [re, code] of OB_RULES) if (re.test(hay)) return { code, why: "actividad económica del emisor" };
+      return null;
+    }
+    function assetCatFor(code) {
+      if (/^120101030/.test(code)) return "MAQ";
+      if (/^120101040/.test(code)) return "MOB";
+      if (/^120101050/.test(code)) return "VEH";
+      return null;
+    }
+
+    function parseInvoiceJSON(data) {
+      if (!data || typeof data !== "object") throw new Error("El archivo no contiene un objeto JSON válido.");
+      const num = v => Number(v) || 0;
+      let inv;
+      if (data.identificacion && (data.cuerpoDocumento || data.resumen)) {
+        const id = data.identificacion, r = data.resumen || {}, tipo = String(id.tipoDte || "03");
+        let em = data.emisor || {};
+        if (tipo === "14" && data.sujetoExcluido) em = data.sujetoExcluido; // en FSE el proveedor es el sujeto excluido
+        const items = (data.cuerpoDocumento || []).map(it => {
+          const qty = num(it.cantidad) || 1, unit = num(it.precioUni || it.precioUnitario);
+          const sub = obR2(num(it.ventaGravada) + num(it.ventaExenta) + num(it.ventaNoSuj) + num(it.compra) || qty * unit);
+          return { qty, desc: it.descripcion || it.desc || "", unit, sub };
+        });
+        const trib20 = (r.tributos || []).find(t => String(t.codigo) === "20");
+        const gravado = num(r.totalGravada), exento = num(r.totalExenta) + num(r.totalNoSuj);
+        let iva = 0, net;
+        if (tipo === "01") { iva = num(r.totalIva) || obR2(gravado - gravado / 1.13); net = obR2(gravado - iva + exento); }
+        else if (tipo === "14") { net = num(r.totalCompra) || num(r.subTotal); }
+        else { iva = trib20 ? num(trib20.valor) : (tipo === "03" ? obR2(gravado * 0.13) : 0); net = obR2(gravado + exento); }
+        inv = {
+          format: "DTE", tipoDte: tipo, tipoNombre: DTE_TIPOS[tipo] || ("DTE " + tipo),
+          ref: id.numeroControl || id.codigoGeneracion || "DTE-SIN-REF", date: id.fecEmi || id.fecEmision || "",
+          emisor: { nombre: em.nombre || em.razonSocial || "", comercial: em.nombreComercial || "", nit: em.nit || em.numDocumento || "", nrc: em.nrc || "", actividad: em.descActividad || "" },
+          items, gravado, exento, iva, net,
+          percepcion: num(r.ivaPerci1), retencion: num(r.ivaRete1) + num(r.reteRenta), totalJson: num(r.totalPagar || r.montoTotalOperacion),
+          isCredit: tipo === "05"
+        };
+      } else if (data.proveedor && (data.items || data.total != null)) {
+        const p = data.proveedor, pv = typeof p === "string" ? { nombre: p } : p;
+        const items = (data.items || []).map(it => ({ qty: num(it.cantidad || it.qty) || 1, desc: it.descripcion || it.desc || "", unit: num(it.precioUnitario || it.precio || it.unit), sub: num(it.subtotal || it.total) || obR2((num(it.cantidad || it.qty) || 1) * num(it.precioUnitario || it.precio || it.unit)) }));
+        const net = num(data.subtotal) || items.reduce((s, i) => s + i.sub, 0);
+        const iva = data.iva != null ? num(data.iva) : obR2(num(data.total) - net);
+        inv = {
+          format: "Genérico", tipoDte: "", tipoNombre: "Factura de compra (JSON genérico)",
+          ref: data.numero || data.referencia || data.factura || "FAC-SIN-REF", date: data.fecha || data.fechaEmision || "",
+          emisor: { nombre: pv.nombre || pv.razonSocial || "", comercial: pv.nombreComercial || "", nit: pv.nit || "", nrc: pv.nrc || "", actividad: pv.actividad || pv.giro || "" },
+          items, gravado: net, exento: 0, iva, net, percepcion: num(data.percepcion), retencion: num(data.retencion), totalJson: num(data.total), isCredit: false
+        };
+      } else throw new Error("Formato no reconocido: se esperaba DTE (identificacion/emisor/cuerpoDocumento/resumen) o JSON genérico (proveedor/items/subtotal/iva/total).");
+      if (!/^\d{4}-\d{2}-\d{2}/.test(inv.date)) inv.date = "2026-12-08";
+      inv.date = inv.date.slice(0, 10);
+      return inv;
+    }
+
+    function findVendorFor(em) {
+      const nit = obDigits(em.nit), nrc = obDigits(em.nrc), nm = (em.nombre || "").toLowerCase().trim(), cm = (em.comercial || "").toLowerCase().trim();
+      return STATE.vendors.find(v => {
+        const vn = obDigits(v.nit), vr = obDigits(v.nrc), vname = v.name.toLowerCase();
+        return (nit && (vn === nit || vr === nit)) || (nrc && (vn === nrc || vr === nrc)) || (nm && (vname === nm || vname.includes(nm) || nm.includes(vname))) || (cm && vname === cm);
+      });
+    }
+
+    function obHandleFile(file) {
+      if (!file) return;
+      const rd = new FileReader();
+      rd.onload = () => {
+        try {
+          const inv = parseInvoiceJSON(JSON.parse(rd.result));
+          const v = findVendorFor(inv.emisor), sug = suggestAccount(inv);
+          const acc = sug ? sug.code : (v ? v.expAcc : "41020201");
+          OBJ = inv;
+          obCfg = { vendorId: v ? v.id : "", acc, sug, showAll: false, filter: "", iva: inv.iva > 0, credAcc: "21020101", asset: false, life: 36, assetName: (inv.items[0] || {}).desc || "Activo fijo", nv: { name: inv.emisor.nombre || inv.emisor.comercial, nit: inv.emisor.nit, nrc: inv.emisor.nrc, days: 30 } };
+          obCfg.asset = /^1201/.test(acc) && !!assetCatFor(acc);
+          obRenderPanel();
+          showToast(`JSON leído: ${inv.tipoNombre} ${inv.ref}`);
+        } catch (e) { showToast("No se pudo leer el JSON: " + e.message, true); }
+      };
+      rd.readAsText(file);
+    }
+
+    function obDownloadSample() {
+      const items = [
+        { numItem: 1, tipoItem: 1, cantidad: 2, codigo: "LAP-001", uniMedida: 59, descripcion: "Laptop Dell Latitude 5440 14\"", precioUni: 650, montoDescu: 0, ventaNoSuj: 0, ventaExenta: 0, ventaGravada: 1300, tributos: ["20"] },
+        { numItem: 2, tipoItem: 1, cantidad: 1, codigo: "SRV-001", uniMedida: 59, descripcion: "Servidor Dell PowerEdge T150", precioUni: 1200, montoDescu: 0, ventaNoSuj: 0, ventaExenta: 0, ventaGravada: 1200, tributos: ["20"] }
+      ];
+      const dte = {
+        identificacion: { version: 3, ambiente: "00", tipoDte: "03", numeroControl: "DTE-03-M001P001-000000000000451", codigoGeneracion: "7C1E2A4B-9F3D-4B8A-A1C2-5D6E7F809A1B", tipoModelo: 1, tipoOperacion: 1, fecEmi: "2026-12-08", horEmi: "10:15:00", tipoMoneda: "USD" },
+        emisor: { nit: "06141503901024", nrc: "1234567", nombre: "Tecnología Cuscatlán, S.A. de C.V.", codActividad: "46510", descActividad: "Venta al por mayor de computadoras, equipo periférico y programas informáticos", nombreComercial: "TecnoCuscatlán", tipoEstablecimiento: "01", direccion: { departamento: "05", municipio: "23", complemento: "Col. Escalón, San Salvador" }, telefono: "22223333", correo: "ventas@tecnocuscatlan.com.sv" },
+        receptor: { nit: "06140101001010", nrc: "999999", nombre: "Empresa Demo RATIO ERP, S.A. de C.V." },
+        cuerpoDocumento: items,
+        resumen: { totalNoSuj: 0, totalExenta: 0, totalGravada: 2500, subTotalVentas: 2500, descuNoSuj: 0, descuExenta: 0, descuGravada: 0, totalDescu: 0, tributos: [{ codigo: "20", descripcion: "Impuesto al Valor Agregado 13%", valor: 325 }], subTotal: 2500, ivaPerci1: 0, ivaRete1: 0, reteRenta: 0, montoTotalOperacion: 2825, totalPagar: 2825, totalLetras: "DOS MIL OCHOCIENTOS VEINTICINCO 00/100 USD", condicionOperacion: 2 }
+      };
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(dte, null, 2)], { type: "application/json" }));
+      a.download = "DTE_03_CCF_Prueba_ElSalvador.json"; document.body.appendChild(a); a.click(); a.remove();
+    }
+
+    function obEntry() {
+      const i = OBJ, c = obCfg, sgn = i.isCredit;
+      const lines = [], base = c.iva ? i.net : obR2(i.net + i.iva);
+      const payable = obR2(i.net + i.iva + i.percepcion - i.retencion);
+      const add = (acc, d, cr) => { if (d > 0 || cr > 0) lines.push(sgn ? { acc, debit: cr, credit: d } : { acc, debit: d, credit: cr }); };
+      add(c.acc, base, 0);
+      if (c.iva) add("110601", i.iva, 0);
+      add("1108", i.percepcion, 0);
+      add("210402", 0, i.retencion);
+      add(c.credAcc, 0, payable);
+      return { lines, payable };
+    }
+
+    function obAccOptions() {
+      const c = obCfg, f = c.filter.toLowerCase();
+      return STATE.accounts.filter(a => {
+        if (!c.showAll) { const ok = (a.cls === "4" && a.code.length >= 6) || (/^1201/.test(a.code) && a.code.length >= 8) || (/^1209/.test(a.code) && a.code.length >= 8); if (!ok && a.code !== c.acc) return false; }
+        return a.code === c.acc || !f || (a.code + " " + a.name).toLowerCase().includes(f);
+      }).map(a => `<option value="${a.code}" ${a.code === c.acc ? "selected" : ""}>${a.code} — ${obEsc(a.name)}</option>`).join("");
+    }
+    function obSet(k, v) { obCfg[k] = v; if (k === "acc") { obCfg.asset = /^1201/.test(v) && !!assetCatFor(v); } obRenderPanel(); }
+    function obFilter(v) { obCfg.filter = v; document.getElementById("obAccSel").innerHTML = obAccOptions(); }
+    function obNv(k, v) { obCfg.nv[k] = v; }
+
+    function obAddVendor() {
+      const n = obCfg.nv;
+      if (!n.name.trim()) return showToast("Ingresa la razón social del proveedor.", true);
+      const id = "PRV-" + String(STATE.vendors.length + 1).padStart(2, "0");
+      STATE.vendors.push({ id, name: n.name.trim(), nit: n.nit.trim(), nrc: n.nrc.trim(), days: parseInt(n.days, 10) || 30, expAcc: obCfg.acc });
+      saveState(); obCfg.vendorId = id;
+      showToast(`Proveedor ${id} agregado a CREDITORES y seleccionado.`);
+      obRenderPanel();
+    }
+
+    function obRenderPanel() {
+      const el = document.getElementById("obJsonPanel"); if (!el) return;
+      if (!OBJ) { el.innerHTML = ""; return; }
+      const i = OBJ, c = obCfg, e = obEntry(), v = STATE.vendors.find(x => x.id === c.vendorId);
+      const sumD = obR2(e.lines.reduce((s, l) => s + l.debit, 0)), sumC = obR2(e.lines.reduce((s, l) => s + l.credit, 0));
+      const cat = assetCatFor(c.acc);
+      const vendorBox = v
+        ? `<div class="toast-ok" style="padding:10px 14px;border-radius:8px;margin-bottom:12px">✔ Proveedor identificado: <strong>${v.id} — ${obEsc(v.name)}</strong> (coincidencia por NIT/NRC/nombre). Seleccionado automáticamente.</div>`
+        : `<div style="background:var(--amber-bg);border:1px solid #fde68a;color:#92400e;padding:12px 14px;border-radius:8px;margin-bottom:12px">
+            <strong>⚠ Proveedor nuevo — no existe en CREDITORES.</strong> Revisa los datos extraídos y agrégalo sin perder la factura:
+            <div class="form-grid" style="margin-top:10px">
+              <div class="field"><label>Nombre / Razón Social</label><input class="input" value="${obEsc(c.nv.name)}" oninput="obNv('name',this.value)"></div>
+              <div class="field"><label>NIT</label><input class="input tabular" value="${obEsc(c.nv.nit)}" oninput="obNv('nit',this.value)"></div>
+              <div class="field"><label>NRC</label><input class="input tabular" value="${obEsc(c.nv.nrc)}" oninput="obNv('nrc',this.value)"></div>
+              <div class="field"><label>Días de Crédito</label><input type="number" class="input tabular" value="${c.nv.days}" oninput="obNv('days',this.value)"></div>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="obAddVendor()">+ Agregar a CREDITORES y Seleccionar</button>
+          </div>`;
+      const sugBox = c.sug
+        ? `<div style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;padding:10px 14px;border-radius:8px;margin-bottom:12px">💡 <strong>Sugerencia inteligente:</strong> ${c.sug.code} — ${obEsc(getAccount(c.sug.code).name)} <span style="opacity:.75">(detectada por ${c.sug.why})</span>
+            ${c.acc !== c.sug.code ? `<button class="btn btn-sm btn-secondary" style="margin-left:8px" onclick="obSet('acc','${c.sug.code}')">Usar sugerida</button>` : ""}</div>`
+        : `<div style="background:var(--amber-bg);padding:10px 14px;border-radius:8px;margin-bottom:12px;color:#92400e">No se detectó una cuenta con certeza; selecciona la cuenta manualmente.</div>`;
+      el.innerHTML = `
+        <div class="card" style="border-left:4px solid var(--accent)">
+          <div class="card-title">⚡ Contabilización Asistida · ${obEsc(i.tipoNombre)} ${i.tipoDte ? "(" + i.tipoDte + ")" : ""}</div>
+          <div class="form-grid" style="margin-bottom:12px">
+            <div><small>N° Control / Referencia</small><div class="tabular" style="word-break:break-all"><strong>${obEsc(i.ref)}</strong></div></div>
+            <div><small>Fecha emisión</small><div class="tabular"><strong>${i.date}</strong></div></div>
+            <div><small>Emisor</small><div><strong>${obEsc(i.emisor.nombre)}</strong>${i.emisor.comercial ? "<br>" + obEsc(i.emisor.comercial) : ""}</div></div>
+            <div><small>NIT / NRC</small><div class="tabular">${obEsc(i.emisor.nit || "—")} / ${obEsc(i.emisor.nrc || "—")}</div></div>
+            <div><small>Actividad económica</small><div>${obEsc(i.emisor.actividad || "—")}</div></div>
+          </div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Cant.</th><th>Descripción</th><th style="text-align:right">P. Unit.</th><th style="text-align:right">Subtotal</th></tr></thead>
+            <tbody>${i.items.map(t => `<tr><td class="tabular">${t.qty}</td><td>${obEsc(t.desc)}</td><td class="tabular" style="text-align:right">${fmtMoney(t.unit)}</td><td class="tabular" style="text-align:right">${fmtMoney(t.sub)}</td></tr>`).join("") || `<tr><td colspan="4">Sin ítems detallados</td></tr>`}</tbody>
+          </table></div>
+          <div class="tabular" style="margin:10px 0;display:flex;gap:18px;flex-wrap:wrap;font-size:13px">
+            <span>Gravado: <strong>${fmtMoney(i.gravado)}</strong></span><span>Exento/No sujeto: <strong>${fmtMoney(i.exento)}</strong></span>
+            <span>IVA: <strong>${fmtMoney(i.iva)}</strong></span><span>Percepción: <strong>${fmtMoney(i.percepcion)}</strong></span>
+            <span>Retención: <strong>${fmtMoney(i.retencion)}</strong></span><span>Total a pagar: <strong>${fmtMoney(e.payable)}</strong></span>
+            ${i.totalJson && Math.abs(i.totalJson - e.payable) > 0.01 ? `<span style="color:var(--crimson)">⚠ El JSON indica total ${fmtMoney(i.totalJson)}</span>` : ""}
+          </div>
+          ${vendorBox}${sugBox}
+          <div class="form-grid">
+            <div class="field"><label>Proveedor (CREDITORES)</label>
+              <select onchange="obSet('vendorId',this.value)"><option value="">— Seleccionar —</option>${STATE.vendors.map(x => `<option value="${x.id}" ${x.id === c.vendorId ? "selected" : ""}>${x.id} — ${obEsc(x.name)}</option>`).join("")}</select></div>
+            <div class="field"><label>Cuenta contable (filtrar)</label>
+              <input class="input" placeholder="Buscar código o nombre…" value="${obEsc(c.filter)}" oninput="obFilter(this.value)" style="margin-bottom:6px">
+              <select id="obAccSel" onchange="obSet('acc',this.value)">${obAccOptions()}</select>
+              <label style="display:flex;gap:6px;align-items:center;margin-top:6px;font-weight:400"><input type="checkbox" ${c.showAll ? "checked" : ""} onchange="obSet('showAll',this.checked)"> Mostrar todo el catálogo (${STATE.accounts.length} cuentas)</label></div>
+            <div class="field"><label>Tratamiento de IVA</label>
+              <select onchange="obSet('iva',this.value==='1')"><option value="1" ${c.iva ? "selected" : ""}>Con IVA Crédito Fiscal 13% (110601)</option><option value="0" ${!c.iva ? "selected" : ""}>Sin IVA Crédito Fiscal (IVA al costo)</option></select></div>
+            <div class="field"><label>Cuenta acreedora</label>
+              <select onchange="obSet('credAcc',this.value)"><option value="21020101" ${c.credAcc === "21020101" ? "selected" : ""}>21020101 — Proveedores Locales</option><option value="21020102" ${c.credAcc === "21020102" ? "selected" : ""}>21020102 — Proveedores del Exterior</option></select></div>
+          </div>
+          ${/^1201/.test(c.acc) ? `<div style="background:#f8fafc;border:1px dashed #94a3b8;border-radius:8px;padding:12px;margin:12px 0">
+            ${cat ? `<label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" ${c.asset ? "checked" : ""} onchange="obSet('asset',this.checked)"> Dar de alta automáticamente en DOMINIUM (${ASSET_MAP[cat].label})</label>
+            ${c.asset ? `<div class="form-grid" style="margin-top:8px"><div class="field"><label>Nombre del bien</label><input class="input" value="${obEsc(c.assetName)}" oninput="obCfg.assetName=this.value"></div>
+            <div class="field"><label>Vida útil (meses)</label><input type="number" class="input tabular" value="${c.life}" oninput="obCfg.life=parseInt(this.value,10)||0"></div></div>` : ""}`
+            : `<span style="color:#92400e">Esta cuenta de PP&E no tiene categoría de depreciación en DOMINIUM (solo Maquinaria/Equipo, Mobiliario y Vehículos); se contabilizará sin alta de activo.</span>`}</div>` : ""}
+          <div class="card-title" style="margin-top:14px">Previsualización del Asiento Contable en CODEX ${i.isCredit ? "<span class='badge b-amber'>Nota de crédito: asiento inverso</span>" : ""}</div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Cuenta</th><th>Nombre</th><th style="text-align:right">Debe</th><th style="text-align:right">Haber</th></tr></thead>
+            <tbody>${e.lines.map(l => `<tr><td class="tabular">${l.acc}</td><td>${obEsc(getAccount(l.acc).name)}</td><td class="tabular" style="text-align:right">${l.debit ? fmtMoney(l.debit) : ""}</td><td class="tabular" style="text-align:right">${l.credit ? fmtMoney(l.credit) : ""}</td></tr>`).join("")}
+            <tr style="font-weight:700"><td colspan="2">Totales ${sumD === sumC ? "✔ cuadrado" : "✘ descuadrado"}</td><td class="tabular" style="text-align:right">${fmtMoney(sumD)}</td><td class="tabular" style="text-align:right">${fmtMoney(sumC)}</td></tr></tbody>
+          </table></div>
+          <div style="margin-top:12px;display:flex;gap:8px">
+            <button class="btn btn-emerald" onclick="obConfirm()">✓ Confirmar y Contabilizar Factura JSON</button>
+            <button class="btn btn-secondary" onclick="OBJ=null;obRenderPanel()">Descartar</button>
+          </div>
+        </div>`;
+    }
+
+    function obConfirm() {
+      const i = OBJ, c = obCfg;
+      if (!c.vendorId) return showToast("Selecciona o agrega el proveedor antes de contabilizar.", true);
+      const v = STATE.vendors.find(x => x.id === c.vendorId), e = obEntry();
+      if (e.payable <= 0) return showToast("El total a pagar debe ser mayor a cero.", true);
+      const doc = postJournalEntry({ date: i.date, module: "SOLUTIO", desc: `Factura JSON ${i.tipoNombre} ${i.ref} — ${v.name}`, lines: e.lines });
+      if (!doc) return;
+      if (!i.isCredit) {
+        const d = new Date(i.date + "T00:00:00"); d.setDate(d.getDate() + (v.days || 30));
+        STATE.apInvoices.unshift({ id: "AP-" + (1000 + STATE.apInvoices.length + 1), vendorId: v.id, ref: i.ref, date: i.date, due: d.toISOString().slice(0, 10), total: e.payable, paid: 0 });
+      }
+      const cat = assetCatFor(c.acc);
+      if (c.asset && cat) {
+        const cost = c.iva ? i.net : obR2(i.net + i.iva);
+        STATE.assets.push({ id: "ACT-" + String(STATE.assets.length + 1).padStart(3, "0"), name: c.assetName || "Activo fijo", cat, acqDate: i.date, cost, lifeMonths: c.life || 36, salvage: 0, accDep: 0, status: "active" });
+      }
+      saveState();
+      showToast(`Factura ${i.ref} contabilizada (${doc.docId}) por ${fmtMoney(e.payable)}${i.isCredit ? " — nota de crédito, sin cuenta por pagar" : ""}.`);
+      OBJ = null; obCfg = null;
+      navigate(i.isCredit ? "REGESTUM" : "MORA");
+    }
+
+    function renderObligatio(container) {
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <div class="page-title">OBLIGATIO · Registro de Facturas por Pagar</div>
+            <div class="page-sub">Contabiliza automáticamente gasto/compra, IVA Crédito Fiscal (110601) y Proveedores (21020101)</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-primary" onclick="document.getElementById('obFile').click()">⚡ Importar JSON (Contabilización Asistida)</button>
+            <button class="btn btn-secondary" onclick="obDownloadSample()">⬇ Descargar DTE JSON de Prueba</button>
+          </div>
+        </div>
+        <input id="obFile" type="file" accept=".json,application/json" style="display:none" onchange="obHandleFile(this.files[0]);this.value=''">
+        <div class="dropzone" style="margin-bottom:16px" onclick="document.getElementById('obFile').click()"
+          ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')"
+          ondrop="event.preventDefault();this.classList.remove('drag');obHandleFile(event.dataTransfer.files[0])">
+          <div style="font-size:26px">📄</div>
+          <div><strong>Arrastra aquí tu archivo .json</strong> (DTE El Salvador 01/03/05/14 o factura de compra genérica)</div>
+          <small style="color:var(--text-muted)">o haz clic para seleccionarlo</small>
+        </div>
+        <div id="obJsonPanel"></div>
+        <div class="card">
+          <div class="card-title">Contabilización Manual de Factura de Proveedor</div>
+          <div class="form-grid">
+            <div class="field">
+              <label>Proveedor</label>
+              <select id="obVendor">
+                ${STATE.vendors.map(v => `<option value="${v.id}">${v.id} — ${v.name}</option>`).join("")}
+              </select>
+            </div>
+            <div class="field"><label>N° Comprobante / CCF</label><input id="obRef" class="input tabular" placeholder="CCF-9012" /></div>
+            <div class="field"><label>Fecha Emisión</label><input id="obDate" type="date" class="input tabular" value="2026-12-08" /></div>
+            <div class="field"><label>Monto Neto (Sin IVA)</label><input id="obNet" type="number" step="0.01" class="input num" placeholder="1000.00" /></div>
+            <div class="field">
+              <label>Cuenta de Gasto / Compra (Clase 4)</label>
+              <select id="obExpAcc">
+                ${STATE.accounts.filter(a => a.cls === "4" && a.code.length >= 6).map(a => `<option value="${a.code}">${a.code} — ${a.name}</option>`).join("")}
+              </select>
+            </div>
+            <div class="field" style="display:flex;align-items:center;padding-top:20px">
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--text-main)">
+                <input id="obIva" type="checkbox" checked /> Aplicar IVA 13% Crédito Fiscal (110601)
+              </label>
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="postVendorInvoice()">Registrar Factura y Contabilizar</button>
+        </div>
+      `;
+      obRenderPanel(); // conserva la factura escaneada al re-renderizar
+    }
+
+    function postVendorInvoice() {
+      const vendorId = document.getElementById("obVendor").value;
+      const ref = document.getElementById("obRef").value.trim() || "CCF-SIN-REF";
+      const date = document.getElementById("obDate").value;
+      const net = parseFloat(document.getElementById("obNet").value) || 0;
+      const expAcc = document.getElementById("obExpAcc").value;
+      const applyIva = document.getElementById("obIva").checked;
+
+      if (net <= 0) return showToast("Ingresa un monto neto mayor a cero.", true);
+      const iva = applyIva ? Math.round(net * 0.13 * 100) / 100 : 0;
+      const total = Math.round((net + iva) * 100) / 100;
+      const vendor = STATE.vendors.find(v => v.id === vendorId);
+
+      const lines = [{ acc: expAcc, debit: net, credit: 0 }];
+      if (iva > 0) lines.push({ acc: "110601", debit: iva, credit: 0 });
+      lines.push({ acc: "21020101", debit: 0, credit: total });
+
+      const doc = postJournalEntry({
+        date,
+        module: "SOLUTIO",
+        desc: `Factura Proveedor ${ref} — ${vendor ? vendor.name : vendorId}`,
+        lines
+      });
+      if (doc) {
+        const dueObj = new Date(date + "T00:00:00");
+        dueObj.setDate(dueObj.getDate() + (vendor ? vendor.days : 30));
+        STATE.apInvoices.unshift({
+          id: "AP-" + (1000 + STATE.apInvoices.length + 1),
+          vendorId,
+          ref,
+          date,
+          due: dueObj.toISOString().slice(0, 10),
+          total,
+          paid: 0
+        });
+        saveState();
+        showToast(`Factura ${ref} contabilizada (${doc.docId}) por ${fmtMoney(total)}.`);
+        navigate("MORA");
+      }
+    }
+
+    function renderMora(container) {
+      const today = "2026-12-08";
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <div class="page-title">MORA · Partidas Abiertas y Antigüedad (Acreedores)</div>
+            <div class="page-sub">Control de vencimientos y saldos pendientes con proveedores</div>
+          </div>
+          <button class="btn btn-primary" onclick="navigate('EXPENSA')">Ir a Liquidación de Pagos</button>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>ID</th><th>Proveedor</th><th>Ref.</th><th>Emisión</th><th>Vencimiento</th><th class="num">Total</th><th class="num">Pagado</th><th class="num">Saldo</th><th>Tramo Aging</th></tr>
+              </thead>
+              <tbody>
+                ${STATE.apInvoices.map(inv => {
+                  const v = STATE.vendors.find(x => x.id === inv.vendorId);
+                  const bal = inv.total - inv.paid;
+                  const diffDays = Math.floor((new Date(today) - new Date(inv.due)) / 86400000);
+                  let tag = `<span class="badge b-emerald">Corriente</span>`;
+                  if (bal <= 0.01) tag = `<span class="badge b-slate">Liquidada</span>`;
+                  else if (diffDays > 60) tag = `<span class="badge b-crimson">+60 días vencida</span>`;
+                  else if (diffDays > 30) tag = `<span class="badge b-crimson">31-60 días vencida</span>`;
+                  else if (diffDays > 0) tag = `<span class="badge b-amber">1-30 días vencida</span>`;
+
+                  return `
+                    <tr>
+                      <td class="tabular">${inv.id}</td>
+                      <td>${v ? v.name : inv.vendorId}</td>
+                      <td class="tabular">${inv.ref}</td>
+                      <td class="tabular">${inv.date}</td>
+                      <td class="tabular">${inv.due}</td>
+                      <td class="num">${fmtMoney(inv.total)}</td>
+                      <td class="num">${fmtMoney(inv.paid)}</td>
+                      <td class="num"><strong>${fmtMoney(bal)}</strong></td>
+                      <td>${tag}</td>
+                    </tr>
+                  `;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderExpensa(container) {
+      const openAP = STATE.apInvoices.filter(i => (i.total - i.paid) > 0.01);
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <div class="page-title">EXPENSA · Liquidación de Pagos a Proveedores</div>
+            <div class="page-sub">Descarga Proveedores Locales (21020101) contra Banco Agrícola (1101030101)</div>
+          </div>
+        </div>
+        <div class="card">
+          ${openAP.length ? `
+            <div class="form-grid">
+              <div class="field">
+                <label>Factura Pendiente</label>
+                <select id="expInvId" onchange="syncExpAmount()">
+                  ${openAP.map(i => {
+                    const v = STATE.vendors.find(x => x.id === i.vendorId);
+                    return `<option value="${i.id}" data-bal="${(i.total - i.paid).toFixed(2)}">${i.ref} — ${v ? v.name : ""} (Saldo: ${fmtMoney(i.total - i.paid)})</option>`;
+                  }).join("")}
+                </select>
+              </div>
+              <div class="field"><label>Fecha de Pago</label><input id="expDate" type="date" class="input tabular" value="2026-12-08" /></div>
+              <div class="field"><label>Monto a Pagar ($)</label><input id="expAmount" type="number" step="0.01" class="input num" value="${(openAP[0].total - openAP[0].paid).toFixed(2)}" /></div>
+            </div>
+            <button class="btn btn-emerald" onclick="submitExpensa()">Ejecutar Pago y Contabilizar</button>
+          ` : `<p style="color:var(--text-muted)">No existen facturas de proveedores pendientes de pago.</p>`}
+        </div>
+      `;
+    }
+
+    function syncExpAmount() {
+      const sel = document.getElementById("expInvId");
+      const opt = sel.options[sel.selectedIndex];
+      document.getElementById("expAmount").value = opt.getAttribute("data-bal");
+    }
+
+    function submitExpensa() {
+      const id = document.getElementById("expInvId").value;
+      const date = document.getElementById("expDate").value;
+      const amt = parseFloat(document.getElementById("expAmount").value) || 0;
+      const inv = STATE.apInvoices.find(i => i.id === id);
+      if (!inv || amt <= 0 || amt > (inv.total - inv.paid + 0.01)) {
+        return showToast("Monto de pago inválido o superior al saldo pendiente.", true);
+      }
+      const v = STATE.vendors.find(x => x.id === inv.vendorId);
+      const doc = postJournalEntry({
+        date,
+        module: "SOLUTIO",
+        desc: `Pago a proveedor ${v ? v.name : ""} — Ref. ${inv.ref}`,
+        lines: [
+          { acc: "21020101", debit: amt, credit: 0 },
+          { acc: "1101030101", debit: 0, credit: amt }
+        ]
+      });
+      if (doc) {
+        inv.paid = Math.round((inv.paid + amt) * 100) / 100;
+        saveState();
+        showToast(`Pago por ${fmtMoney(amt)} registrado (${doc.docId}).`);
+        navigate("MORA");
+      }
+    }
+
+    /* =========================================================================
+       11. FIDES VIEWS (AR: DEBITORES, EMISSIO, PENDENTIA, PERCEPTIO)
+       ========================================================================= */
+    function renderDebitores(container) {
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <div class="page-title">DEBITORES · Maestro de Clientes</div>
+            <div class="page-sub">Administración de cartera comercial y límites de crédito</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Nuevo Cliente</div>
+          <div class="form-grid">
+            <div class="field"><label>Razón Social</label><input id="cliName" class="input" placeholder="Ej. Corporación Industrial S.A." /></div>
+            <div class="field"><label>NIT / NRC</label><input id="cliNit" class="input tabular" placeholder="0614-000000-000-0" /></div>
+            <div class="field"><label>Límite de Crédito ($)</label><input id="cliLimit" type="number" class="input num" value="10000" /></div>
+            <div class="field"><label>Días Crédito</label><input id="cliDays" type="number" class="input tabular" value="30" /></div>
+          </div>
+          <button class="btn btn-primary" onclick="addCustomer()">Guardar Cliente</button>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Código</th><th>Cliente</th><th>NIT / NRC</th><th class="num">Límite Crédito</th><th>Plazo</th></tr></thead>
+              <tbody>
+                ${STATE.customers.map(c => `
+                  <tr>
+                    <td class="tabular"><strong>${c.id}</strong></td>
+                    <td>${c.name}</td>
+                    <td class="tabular">${c.nit}</td>
+                    <td class="num">${fmtMoney(c.limit)}</td>
+                    <td>${c.days} días</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function addCustomer() {
+      const name = document.getElementById("cliName").value.trim();
+      const nit = document.getElementById("cliNit").value.trim();
+      const limit = parseFloat(document.getElementById("cliLimit").value) || 0;
+      const days = parseInt(document.getElementById("cliDays").value, 10) || 30;
+      if (!name) return showToast("Ingresa el nombre del cliente.", true);
+      const id = "CLI-" + String(STATE.customers.length + 1).padStart(2, "0");
+      STATE.customers.push({ id, name, nit, limit, days });
+      saveState();
+      showToast(`Cliente ${id} (${name}) creado.`);
+      renderView();
+    }
+
+    function renderEmissio(container) {
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <div class="page-title">EMISSIO · Emisión de Facturas de Venta</div>
+            <div class="page-sub">Contabiliza automáticamente Clientes (11030101), Ingresos (Clase 5) e IVA Débito Fiscal (210601)</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="form-grid">
+            <div class="field">
+              <label>Cliente</label>
+              <select id="emCli">
+                ${STATE.customers.map(c => `<option value="${c.id}">${c.id} — ${c.name}</option>`).join("")}
+              </select>
+            </div>
+            <div class="field"><label>N° Factura / CCF</label><input id="emRef" class="input tabular" placeholder="CCF-1105" /></div>
+            <div class="field"><label>Fecha Emisión</label><input id="emDate" type="date" class="input tabular" value="2026-12-08" /></div>
+            <div class="field"><label>Monto Neto Venta ($)</label><input id="emNet" type="number" step="0.01" class="input num" placeholder="2500.00" /></div>
+            <div class="field">
+              <label>Cuenta de Ingreso (Clase 5)</label>
+              <select id="emRevAcc">
+                ${STATE.accounts.filter(a => a.cls === "5" && a.code.length >= 6).map(a => `<option value="${a.code}">${a.code} — ${a.name}</option>`).join("")}
+              </select>
+            </div>
+            <div class="field" style="display:flex;align-items:center;padding-top:20px">
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--text-main)">
+                <input id="emIva" type="checkbox" checked /> Aplicar IVA 13% Débito Fiscal (210601)
+              </label>
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="postCustomerInvoice()">Emitir Factura y Contabilizar</button>
+        </div>
+      `;
+    }
+
+    function postCustomerInvoice() {
+      const customerId = document.getElementById("emCli").value;
+      const ref = document.getElementById("emRef").value.trim() || "CCF-VENTA";
+      const date = document.getElementById("emDate").value;
+      const net = parseFloat(document.getElementById("emNet").value) || 0;
+      const revAcc = document.getElementById("emRevAcc").value;
+      const applyIva = document.getElementById("emIva").checked;
+
+      if (net <= 0) return showToast("Ingresa un monto de venta mayor a cero.", true);
+      const iva = applyIva ? Math.round(net * 0.13 * 100) / 100 : 0;
+      const total = Math.round((net + iva) * 100) / 100;
+      const cli = STATE.customers.find(c => c.id === customerId);
+
+      const lines = [
+        { acc: "11030101", debit: total, credit: 0 },
+        { acc: revAcc, debit: 0, credit: net }
+      ];
+      if (iva > 0) lines.push({ acc: "210601", debit: 0, credit: iva });
+
+      const doc = postJournalEntry({
+        date,
+        module: "FIDES",
+        desc: `Factura de Venta ${ref} — ${cli ? cli.name : customerId}`,
+        lines
+      });
+      if (doc) {
+        const dueObj = new Date(date + "T00:00:00");
+        dueObj.setDate(dueObj.getDate() + (cli ? cli.days : 30));
+        STATE.arInvoices.unshift({
+          id: "AR-" + (2000 + STATE.arInvoices.length + 1),
+          customerId,
+          ref,
+          date,
+          due: dueObj.toISOString().slice(0, 10),
+          total,
+          collected: 0
+        });
+        saveState();
+        showToast(`Factura ${ref} emitida y contabilizada (${doc.docId}) por ${fmtMoney(total)}.`);
+        navigate("PENDENTIA");
+      }
+    }
+
+    function renderPendentia(container) {
+      const today = "2026-12-08";
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <div class="page-title">PENDENTIA · Cartera de Clientes y Antigüedad</div>
+            <div class="page-sub">Saldos pendientes de cobro y semáforo de morosidad</div>
+          </div>
+          <button class="btn btn-primary" onclick="navigate('PERCEPTIO')">Aplicar Cobro</button>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>ID</th><th>Cliente</th><th>Factura</th><th>Emisión</th><th>Vencimiento</th><th class="num">Total</th><th class="num">Cobrado</th><th class="num">Saldo</th><th>Estado</th></tr>
+              </thead>
+              <tbody>
+                ${STATE.arInvoices.map(inv => {
+                  const c = STATE.customers.find(x => x.id === inv.customerId);
+                  const bal = inv.total - inv.collected;
+                  const overdue = bal > 0.01 && inv.due < today;
+                  return `
+                    <tr>
+                      <td class="tabular">${inv.id}</td>
+                      <td>${c ? c.name : inv.customerId}</td>
+                      <td class="tabular">${inv.ref}</td>
+                      <td class="tabular">${inv.date}</td>
+                      <td class="tabular">${inv.due}</td>
+                      <td class="num">${fmtMoney(inv.total)}</td>
+                      <td class="num">${fmtMoney(inv.collected)}</td>
+                      <td class="num"><strong>${fmtMoney(bal)}</strong></td>
+                      <td><span class="badge ${bal <= 0.01 ? "b-slate" : (overdue ? "b-crimson" : "b-emerald")}">${bal <= 0.01 ? "Cobrada" : (overdue ? "Vencida" : "Vigente")}</span></td>
+                    </tr>
+                  `;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPerceptio(container) {
+      const openAR = STATE.arInvoices.filter(i => (i.total - i.collected) > 0.01);
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <div class="page-title">PERCEPTIO · Aplicación de Cobros</div>
+            <div class="page-sub">Ingresa efectivo a Banco Agrícola (1101030101) y compensa Clientes (11030101)</div>
+          </div>
+        </div>
+        <div class="card">
+          ${openAR.length ? `
+            <div class="form-grid">
+              <div class="field">
+                <label>Factura Pendiente de Cobro</label>
+                <select id="perInvId" onchange="syncPerAmount()">
+                  ${openAR.map(i => {
+                    const c = STATE.customers.find(x => x.id === i.customerId);
+                    return `<option value="${i.id}" data-bal="${(i.total - i.collected).toFixed(2)}">${i.ref} — ${c ? c.name : ""} (Saldo: ${fmtMoney(i.total - i.collected)})</option>`;
+                  }).join("")}
+                </select>
+              </div>
+              <div class="field"><label>Fecha de Cobro</label><input id="perDate" type="date" class="input tabular" value="2026-12-08" /></div>
+              <div class="field"><label>Monto Recibido ($)</label><input id="perAmount" type="number" step="0.01" class="input num" value="${(openAR[0].total - openAR[0].collected).toFixed(2)}" /></div>
+            </div>
+            <button class="btn btn-emerald" onclick="submitPerceptio()">Registrar Cobro y Contabilizar</button>
+          ` : `<p style="color:var(--text-muted)">No existen facturas de clientes pendientes de cobro.</p>`}
+        </div>
+      `;
+    }
+
+    function syncPerAmount() {
+      const sel = document.getElementById("perInvId");
+      const opt = sel.options[sel.selectedIndex];
+      document.getElementById("perAmount").value = opt.getAttribute("data-bal");
+    }
+
+    function submitPerceptio() {
+      const id = document.getElementById("perInvId").value;
+      const date = document.getElementById("perDate").value;
+      const amt = parseFloat(document.getElementById("perAmount").value) || 0;
+      const inv = STATE.arInvoices.find(i => i.id === id);
+      if (!inv || amt <= 0 || amt > (inv.total - inv.collected + 0.01)) {
+        return showToast("Monto de cobro inválido o superior al saldo pendiente.", true);
+      }
+      const c = STATE.customers.find(x => x.id === inv.customerId);
+      const doc = postJournalEntry({
+        date,
+        module: "FIDES",
+        desc: `Cobro recibido de ${c ? c.name : ""} — Ref. ${inv.ref}`,
+        lines: [
+          { acc: "1101030101", debit: amt, credit: 0 },
+          { acc: "11030101", debit: 0, credit: amt }
+        ]
+      });
+      if (doc) {
+        inv.collected = Math.round((inv.collected + amt) * 100) / 100;
+        saveState();
+        showToast(`Cobro por ${fmtMoney(amt)} aplicado (${doc.docId}).`);
+        navigate("PENDENTIA");
+      }
+    }
+
+    /* =========================================================================
+       12. DOMINIUM VIEWS (FIXED ASSETS: INVENTARIUM, ATTRITIO, MUTATIO)
+       ========================================================================= */
+    const ASSET_MAP = {
+      MAQ: { label: "Maquinaria y Equipos", costAcc: "1201010301", accDepAcc: "1203010301", expDepAcc: "41020603" },
+      MOB: { label: "Mobiliario y Equipo", costAcc: "1201010401", accDepAcc: "1203010401", expDepAcc: "41020605" },
+      VEH: { label: "Vehículos", costAcc: "1201010501", accDepAcc: "1203010501", expDepAcc: "41020607" }
+    };
+
+    function renderInventarium(container) {
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <div class="page-title">INVENTARIUM · Maestro de Activos Fijos</div>
+            <div class="page-sub">Control de propiedad, planta y equipo enlazado a cuentas NIIF</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Alta de Nuevo Activo Fijo</div>
+          <div class="form-grid">
+            <div class="field"><label>Descripción del Bien</label><input id="asName" class="input" placeholder="Ej. Servidor HP ProLiant" /></div>
+            <div class="field">
+              <label>Categoría Contable</label>
+              <select id="asCat">
+                <option value="MAQ">Maquinaria y Equipos (1201010301)</option>
+                <option value="MOB">Mobiliario y Equipo (1201010401)</option>
+                <option value="VEH">Vehículos (1201010501)</option>
+              </select>
+            </div>
+            <div class="field"><label>Fecha Adquisición</label><input id="asDate" type="date" class="input tabular" value="2026-12-08" /></div>
+            <div class="field"><label>Costo Histórico ($)</label><input id="asCost" type="number" step="0.01" class="input num" value="3000" /></div>
+            <div class="field"><label>Vida Útil (Meses)</label><input id="asLife" type="number" class="input tabular" value="48" /></div>
+            <div class="field"><label>Valor Residual ($)</label><input id="asSalv" type="number" step="0.01" class="input num" value="300" /></div>
+          </div>
+          <button class="btn btn-primary" onclick="addFixedAsset()">Registrar Activo Fijo</button>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Placa</th><th>Activo</th><th>Categoría</th><th class="num">Costo</th><th class="num">Dep. Acum.</th><th class="num">Valor Libros</th><th>Estado</th></tr>
+              </thead>
+              <tbody>
+                ${STATE.assets.map(a => `
+                  <tr>
+                    <td class="tabular"><strong>${a.id}</strong></td>
+                    <td>${a.name}</td>
+                    <td>${ASSET_MAP[a.cat]?.label || a.cat}</td>
+                    <td class="num">${fmtMoney(a.cost)}</td>
+                    <td class="num">${fmtMoney(a.accDep)}</td>
+                    <td class="num"><strong>${fmtMoney(a.cost - a.accDep)}</strong></td>
+                    <td><span class="badge ${a.status === "active" ? "b-emerald" : "b-slate"}">${a.status === "active" ? "Activo" : "Retirado"}</span></td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function addFixedAsset() {
+      const name = document.getElementById("asName").value.trim();
+      const cat = document.getElementById("asCat").value;
+      const acqDate = document.getElementById("asDate").value;
+      const cost = parseFloat(document.getElementById("asCost").value) || 0;
+      const lifeMonths = parseInt(document.getElementById("asLife").value, 10) || 48;
+      const salvage = parseFloat(document.getElementById("asSalv").value) || 0;
+      if (!name || cost <= 0) return showToast("Completa la descripción y costo válido del activo.", true);
+
+      const map = ASSET_MAP[cat];
+      const doc = postJournalEntry({
+        date: acqDate,
+        module: "DOMINIUM",
+        desc: `Alta Activo Fijo: ${name}`,
+        lines: [
+          { acc: map.costAcc, debit: cost, credit: 0 },
+          { acc: "1101030101", debit: 0, credit: cost }
+        ]
+      });
+      if (doc) {
+        const id = "ACT-" + String(STATE.assets.length + 1).padStart(3, "0");
+        STATE.assets.push({ id, name, cat, acqDate, cost, lifeMonths, salvage, accDep: 0, status: "active" });
+        saveState();
+        showToast(`Activo ${id} registrado y contabilizado (${doc.docId}).`);
+        renderView();
+      }
+    }
+
+    function renderAttritio(container) {
+      const activeAssets = STATE.assets.filter(a => a.status === "active");
+      const preview = activeAssets.map(a => {
+        const depBase = Math.max(0, a.cost - a.salvage);
+        const monthly = Math.round((depBase / a.lifeMonths) * 100) / 100;
+        const maxAllowed = Math.max(0, depBase - a.accDep);
+        const quota = Math.min(monthly, maxAllowed);
+        return { ...a, quota };
+      });
+      const totalQuota = preview.reduce((s, x) => s + x.quota, 0);
+
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <div class="page-title">ATTRITIO · Corrida de Depreciación Mensual</div>
+            <div class="page-sub">Cálculo automático en línea recta y pase consolidado a CODEX</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="form-grid">
+            <div class="field"><label>Fecha de Contabilización</label><input id="depDate" type="date" class="input tabular" value="2026-12-31" /></div>
+            <div class="field" style="display:flex;align-items:flex-end">
+              <button class="btn btn-primary" onclick="runDepreciation()">Contabilizar Depreciación (${fmtMoney(totalQuota)})</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Placa</th><th>Activo</th><th>Cuenta Gasto</th><th>Cuenta Dep. Acum.</th><th class="num">Cuota Mensual</th></tr></thead>
+              <tbody>
+                ${preview.map(p => {
+                  const m = ASSET_MAP[p.cat];
+                  return `
+                    <tr>
+                      <td class="tabular">${p.id}</td>
+                      <td>${p.name}</td>
+                      <td class="tabular">${m.expDepAcc}</td>
+                      <td class="tabular">${m.accDepAcc}</td>
+                      <td class="num"><strong>${fmtMoney(p.quota)}</strong></td>
+                    </tr>
+                  `;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function runDepreciation() {
+      const date = document.getElementById("depDate").value;
+      const lines = [];
+      const updates = [];
+
+      STATE.assets.filter(a => a.status === "active").forEach(a => {
+        const depBase = Math.max(0, a.cost - a.salvage);
+        const monthly = Math.round((depBase / a.lifeMonths) * 100) / 100;
+        const quota = Math.min(monthly, Math.max(0, depBase - a.accDep));
+        if (quota > 0) {
+          const m = ASSET_MAP[a.cat];
+          lines.push({ acc: m.expDepAcc, debit: quota, credit: 0 });
+          lines.push({ acc: m.accDepAcc, debit: 0, credit: quota });
+          updates.push({ id: a.id, quota });
+        }
+      });
+
+      if (!lines.length) return showToast("No hay cuotas de depreciación pendientes por correr.", true);
+
+      const doc = postJournalEntry({
+        date,
+        module: "DOMINIUM",
+        desc: `Corrida mensual de depreciación (${updates.length} activos)`,
+        lines
+      });
+      if (doc) {
+        updates.forEach(u => {
+          const a = STATE.assets.find(x => x.id === u.id);
+          if (a) a.accDep = Math.round((a.accDep + u.quota) * 100) / 100;
+        });
+        saveState();
+        showToast(`Depreciación contabilizada en ${doc.docId}.`);
+        renderView();
+      }
+    }
+
+    function renderMutatio(container) {
+      const activeAssets = STATE.assets.filter(a => a.status === "active");
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <div class="page-title">MUTATIO · Bajas y Retiros de Activos Fijos</div>
+            <div class="page-sub">Calcula valor neto en libros y registra ganancia (530101) o pérdida (430101)</div>
+          </div>
+        </div>
+        <div class="card">
+          ${activeAssets.length ? `
+            <div class="form-grid">
+              <div class="field">
+                <label>Activo a Retirar / Vender</label>
+                <select id="mutAssetId">
+                  ${activeAssets.map(a => `<option value="${a.id}">${a.id} — ${a.name} (Libros: ${fmtMoney(a.cost - a.accDep)})</option>`).join("")}
+                </select>
+              </div>
+              <div class="field"><label>Fecha de Baja</label><input id="mutDate" type="date" class="input tabular" value="2026-12-08" /></div>
+              <div class="field"><label>Valor de Venta Recibido ($0 si es descarte)</label><input id="mutSale" type="number" step="0.01" class="input num" value="0" /></div>
+            </div>
+            <button class="btn btn-danger" onclick="submitMutatio()">Contabilizar Baja de Activo</button>
+          ` : `<p style="color:var(--text-muted)">No hay activos vigentes para dar de baja.</p>`}
+        </div>
+      `;
+    }
+
+    function submitMutatio() {
+      const id = document.getElementById("mutAssetId").value;
+      const date = document.getElementById("mutDate").value;
+      const saleVal = parseFloat(document.getElementById("mutSale").value) || 0;
+      const asset = STATE.assets.find(a => a.id === id);
+      if (!asset) return;
+
+      const m = ASSET_MAP[asset.cat];
+      const bookVal = Math.round((asset.cost - asset.accDep) * 100) / 100;
+      const diff = Math.round((saleVal - bookVal) * 100) / 100;
+
+      const lines = [
+        { acc: m.accDepAcc, debit: asset.accDep, credit: 0 },
+        { acc: m.costAcc, debit: 0, credit: asset.cost }
+      ];
+      if (saleVal > 0) lines.push({ acc: "1101030101", debit: saleVal, credit: 0 });
+      if (diff > 0) lines.push({ acc: "530101", debit: 0, credit: diff });
+      if (diff < 0) lines.push({ acc: "430101", debit: Math.abs(diff), credit: 0 });
+
+      const doc = postJournalEntry({
+        date,
+        module: "DOMINIUM",
+        desc: `Baja de Activo ${asset.id} (${asset.name})`,
+        lines
+      });
+      if (doc) {
+        asset.status = "retired";
+        saveState();
+        showToast(`Activo ${asset.id} retirado y contabilizado (${doc.docId}).`);
+        navigate("INVENTARIUM");
+      }
+    }
+
+    /* =========================================================================
+       13. ORDO VIEWS (ANIMA, SOCIETAS, ARCHIVUM)
+       ========================================================================= */
+    const MONTH_NAMES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+
+    function renderAnima(container) {
+      const years = Object.keys(STATE.fiscalYears).sort().reverse();
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <div class="page-title">ANIMA · Períodos Contables y Años Fiscales</div>
+            <div class="page-sub">Control maestro de apertura y cierre mensual. Ningún módulo puede contabilizar en un período cerrado.</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input id="newFyInput" type="number" class="input tabular" style="width:110px" placeholder="Ej. 2027" value="2027" />
+            <button class="btn btn-primary" onclick="createFiscalYear()">+ Crear Año Fiscal</button>
+          </div>
+        </div>
+
+        ${years.map(yr => `
+          <div class="card">
+            <div class="card-title">
+              <span>Ejercicio Fiscal <strong class="tabular">${yr}</strong></span>
+              <div style="display:flex;gap:6px">
+                <button class="btn btn-sm btn-emerald" onclick="setAllPeriods('${yr}', 'open')">Abrir Todo ${yr}</button>
+                <button class="btn btn-sm btn-danger" onclick="setAllPeriods('${yr}', 'closed')">Cerrar Todo ${yr}</button>
+              </div>
+            </div>
+            <div class="period-grid">
+              ${MONTH_NAMES.map((mName, i) => {
+                const mm = String(i + 1).padStart(2, "0");
+                const st = STATE.fiscalYears[yr][mm] || "closed";
+                const isOpen = st === "open";
+                return `
+                  <div class="period-box ${isOpen ? "open" : "closed"}">
+                    <div style="display:flex;justify-content:space-between;align-items:center">
+                      <strong class="tabular">${yr}-${mm}</strong>
+                      <span class="badge ${isOpen ? "b-emerald" : "b-crimson"}">${isOpen ? "Abierto" : "Cerrado"}</span>
+                    </div>
+                    <div style="font-size:12px;color:var(--text-muted)">${mName}</div>
+                    <button class="btn btn-sm ${isOpen ? "btn-secondary" : "btn-primary"}" onclick="togglePeriod('${yr}', '${mm}')">
+                      ${isOpen ? "Cerrar Período" : "Abrir Período"}
+                    </button>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        `).join("")}
+      `;
+    }
+
+    function togglePeriod(yr, mm) {
+      const cur = STATE.fiscalYears[yr][mm];
+      STATE.fiscalYears[yr][mm] = cur === "open" ? "closed" : "open";
+      saveState();
+      showToast(`Período ${yr}-${mm} actualizado a ${STATE.fiscalYears[yr][mm].toUpperCase()}.`);
+      renderView();
+    }
+
+    function setAllPeriods(yr, status) {
+      for (let m = 1; m <= 12; m++) {
+        STATE.fiscalYears[yr][String(m).padStart(2, "0")] = status;
+      }
+      saveState();
+      showToast(`Todos los períodos de ${yr} marcados como ${status.toUpperCase()}.`);
+      renderView();
+    }
+
+    function createFiscalYear() {
+      const yr = String(document.getElementById("newFyInput").value).trim();
+      if (!/^\d{4}$/.test(yr)) return showToast("Ingresa un año fiscal válido de 4 dígitos.", true);
+      if (STATE.fiscalYears[yr]) return showToast(`El ejercicio ${yr} ya existe.`, true);
+      STATE.fiscalYears[yr] = {};
+      for (let m = 1; m <= 12; m++) {
+        STATE.fiscalYears[yr][String(m).padStart(2, "0")] = "open";
+      }
+      saveState();
+      showToast(`Ejercicio fiscal ${yr} creado con los 12 períodos abiertos.`);
+      renderView();
+    }
+
+    function renderSocietas(container) {
+      const comp = STATE.companies.find(c => c.id === STATE.activeCompanyId) || STATE.companies[0];
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <div class="page-title">SOCIETAS · Configuración de Sociedad</div>
+            <div class="page-sub">Identificación legal, NIT, NRC y moneda funcional</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="form-grid">
+            <div class="field"><label>Código Sociedad</label><input id="socId" class="input tabular" value="${comp.id}" /></div>
+            <div class="field"><label>Razón Social</label><input id="socName" class="input" value="${comp.name}" /></div>
+            <div class="field"><label>NIT</label><input id="socNit" class="input tabular" value="${comp.nit}" /></div>
+            <div class="field"><label>NRC</label><input id="socNrc" class="input tabular" value="${comp.nrc}" /></div>
+            <div class="field"><label>Moneda</label><input id="socCur" class="input" value="${comp.currency}" /></div>
+          </div>
+          <button class="btn btn-primary" onclick="saveSocietas()">Guardar Configuración</button>
+        </div>
+      `;
+    }
+
+    function saveSocietas() {
+      const comp = STATE.companies[0];
+      comp.id = document.getElementById("socId").value.trim() || "SV01";
+      comp.name = document.getElementById("socName").value.trim() || comp.name;
+      comp.nit = document.getElementById("socNit").value.trim();
+      comp.nrc = document.getElementById("socNrc").value.trim();
+      comp.currency = document.getElementById("socCur").value.trim() || "$";
+      STATE.activeCompanyId = comp.id;
+      saveState();
+      showToast("Datos de sociedad actualizados.");
+      renderView();
+    }
+
+    // ARCHIVUM (Shared Folder JSON Backup & Restore)
+    function renderArchivum(container) {
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <div class="page-title">ARCHIVUM · Respaldo y Sincronización por Carpeta Compartida</div>
+            <div class="page-sub">Exporta e importa toda la contabilidad en formato .json para compartir entre compañeros</div>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Cuentas en Catálogo</div>
+            <div class="kpi-val tabular">${STATE.accounts.length}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Asientos en Diario</div>
+            <div class="kpi-val tabular">${STATE.journal.length}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Proveedores / Clientes</div>
+            <div class="kpi-val tabular">${STATE.vendors.length} / ${STATE.customers.length}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Última Sincronización</div>
+            <div class="kpi-val" style="font-size:14px">${STATE.lastSync || "Local"}</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">Paso 1 · Exportar Respaldo a Carpeta Compartida</div>
+            <p style="color:var(--text-muted);margin-bottom:14px">
+              Descarga un archivo <code>.json</code> con todas las partidas, facturas, activos y períodos. Guárdalo en la carpeta compartida del equipo.
+            </p>
+            <button class="btn btn-primary" onclick="exportBackupJSON()">⬇ Descargar Respaldo JSON Ahora</button>
+          </div>
+
+          <div class="card">
+            <div class="card-title">Paso 2 · Cargar Respaldo de un Compañero</div>
+            <div id="dropZone" class="dropzone" onclick="document.getElementById('jsonFileInput').click()">
+              <strong>Haz clic aquí o arrastra el archivo .json</strong>
+              <p style="font-size:12px;color:var(--text-muted);margin-top:6px">Se validará la estructura antes de reemplazar tus datos locales</p>
+              <input id="jsonFileInput" type="file" accept=".json,application/json" style="display:none" onchange="handleBackupFile(this.files[0])" />
+            </div>
+            <div id="backupPreviewBox" style="margin-top:12px"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Restablecimiento de Fábrica</div>
+          <p style="color:var(--text-muted);margin-bottom:12px">Si deseas limpiar las pruebas y volver a los datos iniciales de demostración con las 481 cuentas NIIF:</p>
+          <button class="btn btn-danger btn-sm" onclick="resetToDemo()">Restablecer Datos Iniciales</button>
+        </div>
+      `;
+
+      const dz = document.getElementById("dropZone");
+      dz.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("drag"); });
+      dz.addEventListener("dragleave", () => dz.classList.remove("drag"));
+      dz.addEventListener("drop", e => {
+        e.preventDefault();
+        dz.classList.remove("drag");
+        if (e.dataTransfer.files[0]) handleBackupFile(e.dataTransfer.files[0]);
+      });
+    }
+
+    function exportBackupJSON() {
+      const now = new Date();
+      const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}_${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}`;
+      STATE.lastSync = "Exportado " + stamp;
+      saveState();
+      downloadText(JSON.stringify(STATE, null, 2), `RATIO_ERP_Respaldo_${stamp}.json`, "application/json");
+      showToast(`Respaldo RATIO_ERP_Respaldo_${stamp}.json descargado.`);
+    }
+
+    function handleBackupFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const obj = JSON.parse(e.target.result);
+          if (!obj || !Array.isArray(obj.accounts) || !Array.isArray(obj.journal) || !obj.fiscalYears) {
+            return showToast("El archivo JSON no tiene una estructura válida de RATIO ERP.", true);
+          }
+          pendingBackupData = obj;
+          document.getElementById("backupPreviewBox").innerHTML = `
+            <div style="padding:12px;border:1px solid #a7f3d0;background:var(--emerald-bg);border-radius:8px">
+              <div style="font-weight:700;color:#065f46;margin-bottom:4px">Archivo válido: ${file.name}</div>
+              <div style="font-size:12px;color:#047857;margin-bottom:10px">
+                Contiene ${obj.accounts.length} cuentas, ${obj.journal.length} asientos contables y ${obj.assets?.length || 0} activos fijos.
+              </div>
+              <button class="btn btn-emerald btn-sm" onclick="confirmRestoreBackup()">Confirmar y Cargar Datos</button>
+            </div>
+          `;
+        } catch (err) {
+          showToast("Error al leer el archivo JSON. Verifica que no esté dañado.", true);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function confirmRestoreBackup() {
+      if (!pendingBackupData) return;
+      pendingBackupData.lastSync = "Importado " + new Date().toLocaleString();
+      STATE = pendingBackupData;
+      pendingBackupData = null;
+      saveState();
+      showToast("Base de datos contable restaurada correctamente.");
+      navigate("PULSUS");
+    }
+
+    function resetToDemo() {
+      STATE = createSeedState();
+      saveState();
+      showToast("Sistema restablecido con los datos iniciales y las 481 cuentas NIIF.");
+      navigate("PULSUS");
+    }
+
+    function downloadText(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    /* =========================================================================
+       14. BOOTSTRAP ON LOAD
+       ========================================================================= */
+    window.addEventListener("DOMContentLoaded", () => {
+      renderSidebar();
+      updateTopbar();
+      renderView();
+    });
+  </script>
+</body>
+</html>
