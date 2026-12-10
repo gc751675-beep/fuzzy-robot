@@ -441,6 +441,9 @@
       box-shadow: 0 4px 12px rgba(0,0,0,0.25);
     }
 
+    .in-sm { width: 82px; padding: 5px 6px; font-size: 13px; text-align: right; font-family: var(--font-mono); background: #eff6ff; border-color: #bfdbfe; }
+    .row-note { font-size: 11px; color: var(--text-muted); }
+
     @media (max-width: 860px) {
       .sidebar {
         position: fixed;
@@ -1083,9 +1086,11 @@
       },
       {
         title: "SALARIUM · Planilla & RH",
-        badge: "FASE 2",
         items: [
-          { id: "SALARIUM", sub: "Nómina y Prestaciones (Próx.)" }
+          { id: "PERSONAE", sub: "Expediente de Personal" },
+          { id: "STIPENDIUM", sub: "Planilla Quincenal (15 y 30)" },
+          { id: "ALLOCATIO", sub: "Pagos, Remesas e Historial" },
+          { id: "LEGES", sub: "Parámetros ISSS / AFP / Renta" }
         ]
       },
       {
@@ -1104,6 +1109,39 @@
        4. STATE & DEMO SEED
        ========================================================================= */
     const STORAGE_KEY = "ratio_erp_v2_selfcontained";
+
+    /* ---- SALARIUM: parámetros laborales por defecto (editables en LEGES) ---- */
+    const PLN_DEFAULT_CFG = {
+      isssEmp: 3, isssEr: 7.5, isssCap: 1000,
+      afpEmp: 7.25, afpEr: 8.75, afpCap: 7045.06,
+      insaforp: 1,
+      hoursDay: 8, otDMult: 2, otNMult: 2.5,
+      provision: false, aguDays: 15, vacDays: 15, vacBonus: 30,
+      bankAcc: "1101030101", insaAcc: "21040105"
+    };
+
+    function ensurePayrollState(s) {
+      if (!Array.isArray(s.employees)) s.employees = [];
+      if (!Array.isArray(s.payrollRuns)) s.payrollRuns = [];
+      s.payrollConfig = Object.assign({}, PLN_DEFAULT_CFG, s.payrollConfig || {});
+      return s;
+    }
+
+    function ensureAccount(code, name) {
+      if (STATE.accounts.some(a => a.code === code)) return;
+      STATE.accounts.push({ code, name, cls: code[0], postable: code.length >= 6 });
+      STATE.accounts.sort((a, b) => a.code.localeCompare(b.code));
+    }
+
+    function plnDemoEmployees() {
+      return [
+        { id: "EMP-001", name: "Carlos Alberto Martínez Rivas", dui: "01234567-8", nit: "0614-150185-101-3", isss: "101234567", nup: "198501150001", afp: "CONFIA", dept: "ADM", position: "Gerente General", salary: 2400, hireDate: "2025-01-06", status: "active" },
+        { id: "EMP-002", name: "Ana Lucía Hernández Flores", dui: "02345678-9", nit: "0614-220890-102-4", isss: "102345678", nup: "199008220002", afp: "CRECER", dept: "ADM", position: "Contadora", salary: 1100, hireDate: "2025-03-01", status: "active" },
+        { id: "EMP-003", name: "José Roberto Menjívar Cruz", dui: "03456789-0", nit: "0614-100492-103-5", isss: "103456789", nup: "199204100003", afp: "CRECER", dept: "VEN", position: "Ejecutivo de Ventas", salary: 750, hireDate: "2025-06-16", status: "active" },
+        { id: "EMP-004", name: "María Fernanda Quintanilla Ortiz", dui: "04567890-1", nit: "0614-050795-104-6", isss: "104567890", nup: "199507050004", afp: "CONFIA", dept: "VEN", position: "Ejecutiva de Cuentas", salary: 700, hireDate: "2026-01-12", status: "active" },
+        { id: "EMP-005", name: "Luis Ernesto Portillo Aguilar", dui: "05678901-2", nit: "0614-300998-105-7", isss: "105678901", nup: "199809300005", afp: "CRECER", dept: "ADM", position: "Técnico de Soporte", salary: 520, hireDate: "2026-12-10", status: "active" }
+      ];
+    }
 
     function createSeedState() {
       const periods2025 = {};
@@ -1258,7 +1296,10 @@
         arInvoices: [
           { id: "AR-2001", customerId: "CLI-01", ref: "CCF-1041", date: "2026-10-12", due: "2026-11-11", total: 18080, collected: 10000 },
           { id: "AR-2002", customerId: "CLI-02", ref: "CCF-1089", date: "2026-11-20", due: "2026-12-20", total: 9605, collected: 0 }
-        ]
+        ],
+        employees: plnDemoEmployees(),
+        payrollRuns: [],
+        payrollConfig: Object.assign({}, PLN_DEFAULT_CFG)
       };
     }
 
@@ -1274,7 +1315,7 @@
         try {
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.accounts) && Array.isArray(parsed.journal)) {
-            return parsed;
+            return ensurePayrollState(parsed);
           }
         } catch (e) {}
       }
@@ -1294,7 +1335,7 @@
     function fmtMoney(n) {
       const comp = STATE.companies.find(c => c.id === STATE.activeCompanyId) || STATE.companies[0];
       const sym = comp ? comp.currency : "$";
-      const val = Number(n || 0);
+      const val = Math.round(Number(n || 0) * 100) / 100 || 0;
       return sym + val.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
@@ -1678,6 +1719,11 @@
                 <div class="kpi-val tabular">${kpis.dpo} días</div>
                 <div class="kpi-foot">Saldo CxP: ${fmtMoney(kpis.cxp)}</div>
               </div>
+              <div class="kpi-card">
+                <div class="kpi-label">Planilla Mensual Base (SALARIUM)</div>
+                <div class="kpi-val tabular">${fmtMoney(plnQuickStats().monthly)}</div>
+                <div class="kpi-foot">${plnQuickStats().n} empleados · pagos el 15 y el 30</div>
+              </div>
             </div>
 
             <div class="grid-2">
@@ -1796,6 +1842,7 @@
 
         case "VIGILIA":
           const today = "2026-12-08";
+          const plnAl = plnGetAlerts(today);
           const overdueAR = STATE.arInvoices.filter(i => (i.total - i.collected) > 0 && i.due < today);
           const overdueAP = STATE.apInvoices.filter(i => (i.total - i.paid) > 0 && i.due < today);
           const overLimit = STATE.customers.filter(c => {
@@ -1831,7 +1878,13 @@
                     <button class="btn btn-sm btn-secondary" onclick="navigate('DEBITORES')">Revisar Límite</button>
                   </div>
                 `).join("")}
-                ${(!overdueAR.length && !overdueAP.length && !overLimit.length)
+                ${plnAl.map(a => `
+                  <div class="toast-bar show toast-err" style="margin:0">
+                    <span>${a.msg}</span>
+                    <button class="btn btn-sm btn-secondary" onclick="navigate('${a.nav}')">${a.btn}</button>
+                  </div>
+                `).join("")}
+                ${(!overdueAR.length && !overdueAP.length && !overLimit.length && !plnAl.length)
                   ? `<div class="toast-bar show toast-ok" style="margin:0"><span>Sin alertas críticas pendientes. Cartera y obligaciones bajo control.</span></div>`
                   : ""}
               </div>
@@ -1904,37 +1957,20 @@
           break;
 
         case "SALARIUM":
-          container.innerHTML = `
-            <div class="page-header">
-              <div>
-                <div class="page-title">SALARIUM · Planilla y Recursos Humanos <span class="badge b-amber">FASE 2</span></div>
-                <div class="page-sub">Módulo estructural reservado en el Diario Único y enlazado al catálogo NIIF</div>
-              </div>
-            </div>
-            <div class="card">
-              <div class="card-title">Arquitectura Preparada para Fase 2</div>
-              <p style="color:var(--text-muted);margin-bottom:14px">
-                El catálogo oficial ya contiene todas las cuentas de pasivo laboral y retenciones de El Salvador listas para la integración automática de nómina:
-              </p>
-              <div class="kpi-grid">
-                <div class="kpi-card">
-                  <div class="kpi-label">PERSONAE</div>
-                  <div class="kpi-val" style="font-size:16px">Expediente de Personal</div>
-                  <div class="kpi-foot">Altas, salarios base y centros de costo</div>
-                </div>
-                <div class="kpi-card">
-                  <div class="kpi-label">STIPENDIUM</div>
-                  <div class="kpi-val" style="font-size:16px">Cálculo ISSS / AFP / Renta</div>
-                  <div class="kpi-foot">Cuentas 2104020201 (ISSS), 2104020202 (AFP Crecer), 2104020203 (AFP Confía)</div>
-                </div>
-                <div class="kpi-card">
-                  <div class="kpi-label">ALLOCATIO</div>
-                  <div class="kpi-val" style="font-size:16px">Provisión a CODEX</div>
-                  <div class="kpi-foot">Sueldos por Pagar 21050101 y Gastos 41020101 / 41030101</div>
-                </div>
-              </div>
-            </div>
-          `;
+        case "PERSONAE":
+          renderPersonae(container);
+          break;
+
+        case "STIPENDIUM":
+          renderStipendium(container);
+          break;
+
+        case "ALLOCATIO":
+          renderAllocatio(container);
+          break;
+
+        case "LEGES":
+          renderLeges(container);
           break;
 
         case "ANIMA":
@@ -2215,6 +2251,7 @@
                 <option value="SOLUTIO">SOLUTIO</option>
                 <option value="FIDES">FIDES</option>
                 <option value="DOMINIUM">DOMINIUM</option>
+                <option value="SALARIUM">SALARIUM</option>
               </select>
             </div>
           </div>
@@ -2312,6 +2349,10 @@
       const revDate = document.getElementById("revDate").value;
       const orig = STATE.journal.find(d => d.docId === docId);
       if (!orig) return;
+      const linkedRun = STATE.payrollRuns.find(r => r.docId === docId);
+      if (linkedRun && (linkedRun.payDocId || linkedRun.remitDocId)) {
+        return showToast("Esta planilla ya tiene pago o remesa registrados. Anula primero esos documentos.", true);
+      }
 
       const invLines = orig.lines.map(l => ({ acc: l.acc, debit: l.credit, credit: l.debit }));
       const revDoc = postJournalEntry({
@@ -2322,6 +2363,11 @@
       });
       if (revDoc) {
         orig.status = "reversed";
+        STATE.payrollRuns.forEach(r => {
+          if (r.docId === orig.docId) r.status = "reversed";
+          if (r.payDocId === orig.docId) { r.status = "posted"; r.payDocId = null; r.paidDate = null; }
+          if (r.remitDocId === orig.docId) r.remitDocId = null;
+        });
         saveState();
         showToast(`Documento ${orig.docId} anulado mediante contra-asiento ${revDoc.docId}.`);
         renderView();
@@ -3004,201 +3050,6 @@
       renderView();
     }
 
-    /* ===== EMISSIO: Contabilización Asistida por JSON de Venta (DTE El Salvador / genérico) ===== */
-    let SOBJ = null, sCfg = null;
-    const SL_TIPOS = { "01": "Factura Consumidor Final", "03": "Comprobante de Crédito Fiscal", "05": "Nota de Crédito (Ventas)", "11": "Factura de Exportación" };
-    const SL_RULES = [
-      [/devoluci|nota de cr[eé]dito/i, "5103"],
-      [/impresor|multifuncional/i, "51010102"],
-      [/\bups\b|estabilizador|bater[ií]a/i, "51010103"],
-      [/monitor|pantalla/i, "51010104"],
-      [/disco duro|\bssd\b|almacenamiento/i, "51010201"],
-      [/tarjeta.*(video|sonido)|\bgpu\b/i, "51010203"],
-      [/accesorio|cable|mouse|teclado/i, "51010204"],
-      [/computadora|laptop|servidor|notebook|\bpc\b/i, "51010101"],
-      [/reparaci|diagn[oó]stic/i, "510201"],
-      [/mantenimiento|soporte|p[oó]liza/i, "510202"],
-      [/actualizaci|upgrade|licencia/i, "510203"],
-      [/\bweb\b|desarrollo|software|configuraci|dise[nñ]o/i, "510204"]
-    ];
-    function suggestRevenueAccount(inv) {
-      if (inv.isCredit) return { code: "5103", why: "nota de crédito sobre ventas" };
-      const sorted = inv.items.slice().sort((a, b) => b.sub - a.sub); // prioriza el ítem de mayor valor
-      for (const it of sorted) for (const [re, code] of SL_RULES) if (re.test(it.desc)) return { code, why: `ítem «${it.desc}»` };
-      return null;
-    }
-
-    function parseSalesInvoiceJSON(data) {
-      if (!data || typeof data !== "object") throw new Error("El archivo no contiene un objeto JSON válido.");
-      const num = v => Number(v) || 0;
-      let inv;
-      if (data.identificacion && (data.cuerpoDocumento || data.resumen)) {
-        const id = data.identificacion, r = data.resumen || {}, rc = data.receptor || {}, tipo = String(id.tipoDte || "03");
-        const items = (data.cuerpoDocumento || []).map(it => {
-          const qty = num(it.cantidad) || 1, unit = num(it.precioUni || it.precioUnitario);
-          return { qty, desc: it.descripcion || "", unit, sub: obR2(num(it.ventaGravada) + num(it.ventaExenta) + num(it.ventaNoSuj) || qty * unit) };
-        });
-        const trib20 = (r.tributos || []).find(t => String(t.codigo) === "20");
-        const gravado = num(r.totalGravada), exento = num(r.totalExenta) + num(r.totalNoSuj);
-        let iva = 0, net, ivaAcc = "210601";
-        if (tipo === "01") { iva = num(r.totalIva) || obR2(gravado - gravado / 1.13); net = obR2(gravado - iva + exento); ivaAcc = "210602"; }
-        else if (tipo === "11") { net = obR2(gravado + exento); ivaAcc = "EXENTO"; }
-        else { iva = trib20 ? num(trib20.valor) : obR2(gravado * 0.13); net = obR2(gravado + exento); }
-        inv = { format: "DTE", tipoDte: tipo, tipoNombre: SL_TIPOS[tipo] || ("DTE " + tipo), ref: id.numeroControl || id.codigoGeneracion || "DTE-SIN-REF", date: id.fecEmi || "",
-          cliente: { nombre: rc.nombre || "", comercial: rc.nombreComercial || "", nit: rc.nit || rc.numDocumento || "", nrc: rc.nrc || "", actividad: rc.descActividad || "", telefono: rc.telefono || "", correo: rc.correo || "" },
-          items, gravado, exento, iva, net, ivaAcc, retencion: num(r.ivaRete1), totalJson: num(r.totalPagar || r.montoTotalOperacion), isCredit: tipo === "05" };
-      } else if (data.cliente && (data.items || data.total != null)) {
-        const c = typeof data.cliente === "string" ? { nombre: data.cliente } : data.cliente;
-        const items = (data.items || []).map(it => { const q = num(it.cantidad || it.qty) || 1, u = num(it.precioUnitario || it.precio || it.unit); return { qty: q, desc: it.descripcion || it.desc || "", unit: u, sub: num(it.subtotal || it.total) || obR2(q * u) }; });
-        const net = num(data.subtotal) || items.reduce((s, i) => s + i.sub, 0);
-        const iva = data.iva != null ? num(data.iva) : obR2(num(data.total) - net);
-        inv = { format: "Genérico", tipoDte: "", tipoNombre: "Factura de venta (JSON genérico)", ref: data.numero || data.referencia || data.factura || "FAC-VENTA", date: data.fecha || data.fechaEmision || "",
-          cliente: { nombre: c.nombre || c.razonSocial || "", comercial: c.nombreComercial || "", nit: c.nit || c.dui || c.numDocumento || "", nrc: c.nrc || "", actividad: c.actividad || "", telefono: c.telefono || "", correo: c.correo || "" },
-          items, gravado: net, exento: 0, iva, net, ivaAcc: iva > 0 ? "210601" : "EXENTO", retencion: num(data.retencionIva), totalJson: num(data.total), isCredit: false };
-      } else throw new Error("Formato no reconocido: se esperaba DTE (identificacion/emisor/receptor/cuerpoDocumento/resumen) o JSON genérico (cliente/items/subtotal/iva/total).");
-      inv.date = /^\d{4}-\d{2}-\d{2}/.test(inv.date) ? inv.date.slice(0, 10) : "2026-12-08";
-      return inv;
-    }
-
-    function findCustomerFor(c) {
-      const nit = obDigits(c.nit), nrc = obDigits(c.nrc), nm = (c.nombre || "").toLowerCase().trim(), cm = (c.comercial || "").toLowerCase().trim();
-      return STATE.customers.find(x => {
-        const cn = obDigits(x.nit), cr = obDigits(x.nrc), name = x.name.toLowerCase();
-        return (nit && (cn === nit || cr === nit)) || (nrc && (cn === nrc || cr === nrc)) || (nm && (name === nm || name.includes(nm) || nm.includes(name))) || (cm && name === cm);
-      });
-    }
-    const slPending = id => STATE.arInvoices.filter(i => i.customerId === id).reduce((s, i) => s + (i.total - i.collected), 0);
-
-    function slHandleFile(file) {
-      if (!file) return;
-      const rd = new FileReader();
-      rd.onload = () => {
-        try {
-          const inv = parseSalesInvoiceJSON(JSON.parse(rd.result)), cu = findCustomerFor(inv.cliente), sug = suggestRevenueAccount(inv);
-          SOBJ = inv;
-          sCfg = { custId: cu ? cu.id : "", acc: sug ? sug.code : "51010101", sug, showAll: false, filter: "", ivaAcc: inv.ivaAcc, coll: "11030101",
-            nv: { name: inv.cliente.nombre || inv.cliente.comercial, nit: inv.cliente.nit, nrc: inv.cliente.nrc, limit: 5000, days: 30 } };
-          slRenderPanel();
-          showToast(`JSON de venta leído: ${inv.tipoNombre} ${inv.ref}`);
-        } catch (e) { showToast("No se pudo leer el JSON: " + e.message, true); }
-      };
-      rd.readAsText(file);
-    }
-
-    function slDownloadSample() {
-      const comp = STATE.companies.find(c => c.id === STATE.activeCompanyId) || STATE.companies[0] || {};
-      const dte = {
-        identificacion: { version: 3, ambiente: "00", tipoDte: "03", numeroControl: "DTE-03-M001P001-000000000000118", codigoGeneracion: "B3D9A1C4-2E7F-4A65-8C10-9F4E6A7B1D22", tipoModelo: 1, tipoOperacion: 1, fecEmi: "2026-12-08", horEmi: "11:30:00", tipoMoneda: "USD" },
-        emisor: { nit: "06140101001010", nrc: "999999", nombre: comp.name || "Empresa Demo RATIO ERP, S.A. de C.V.", codActividad: "47411", descActividad: "Venta de equipo informático y servicios de soporte", nombreComercial: "RATIO ERP Demo", tipoEstablecimiento: "01", telefono: "22001100", correo: "ventas@empresa.com.sv" },
-        receptor: { nit: "06142505921013", nrc: "2456789", nombre: "Comercial Los Pinos, S.A. de C.V.", nombreComercial: "Los Pinos", codActividad: "46900", descActividad: "Comercio al por mayor de productos diversos", telefono: "22554433", correo: "compras@lospinos.com.sv" },
-        cuerpoDocumento: [
-          { numItem: 1, tipoItem: 1, cantidad: 2, codigo: "LAP-HP", uniMedida: 59, descripcion: "Laptop HP ProBook 450", precioUni: 800, montoDescu: 0, ventaNoSuj: 0, ventaExenta: 0, ventaGravada: 1600, tributos: ["20"] },
-          { numItem: 2, tipoItem: 2, cantidad: 1, codigo: "SRV-SOP", uniMedida: 99, descripcion: "Mantenimiento y soporte técnico anual", precioUni: 400, montoDescu: 0, ventaNoSuj: 0, ventaExenta: 0, ventaGravada: 400, tributos: ["20"] }
-        ],
-        resumen: { totalNoSuj: 0, totalExenta: 0, totalGravada: 2000, subTotalVentas: 2000, totalDescu: 0, tributos: [{ codigo: "20", descripcion: "Impuesto al Valor Agregado 13%", valor: 260 }], subTotal: 2000, ivaPerci1: 0, ivaRete1: 20, reteRenta: 0, montoTotalOperacion: 2260, totalPagar: 2240, totalLetras: "DOS MIL DOSCIENTOS CUARENTA 00/100 USD", condicionOperacion: 2 }
-      };
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([JSON.stringify(dte, null, 2)], { type: "application/json" }));
-      a.download = "DTE_03_Venta_Prueba_ElSalvador.json"; document.body.appendChild(a); a.click(); a.remove();
-    }
-
-    function slCalc() {
-      const i = SOBJ, c = sCfg;
-      const iva = c.ivaAcc === "EXENTO" ? 0 : (i.iva > 0 ? i.iva : obR2(i.net * 0.13));
-      const payable = obR2(i.net + iva - i.retencion);
-      const coll = i.isCredit ? "11030101" : c.coll, lines = [];
-      const add = (acc, d, cr) => { if (d > 0 || cr > 0) lines.push(i.isCredit ? { acc, debit: cr, credit: d } : { acc, debit: d, credit: cr }); };
-      add(coll, payable, 0); add("1107", i.retencion, 0); add(c.acc, 0, i.net); if (iva > 0) add(c.ivaAcc, 0, iva);
-      return { lines, payable, iva, coll };
-    }
-    function slAccOptions() {
-      const c = sCfg, f = c.filter.toLowerCase();
-      return STATE.accounts.filter(a => {
-        if (!c.showAll && a.code !== c.acc && !((a.cls === "5" && a.code.length >= 6) || a.code === "5103" || a.code === "5104")) return false;
-        return a.code === c.acc || !f || (a.code + " " + a.name).toLowerCase().includes(f);
-      }).map(a => `<option value="${a.code}" ${a.code === c.acc ? "selected" : ""}>${a.code} — ${obEsc(a.name)}</option>`).join("");
-    }
-    function slSet(k, v) { sCfg[k] = v; slRenderPanel(); }
-    function slFilter(v) { sCfg.filter = v; document.getElementById("slAccSel").innerHTML = slAccOptions(); }
-    function slAddCustomer() {
-      const n = sCfg.nv; if (!n.name.trim()) return showToast("Ingresa el nombre del cliente.", true);
-      const id = "CLI-" + String(STATE.customers.length + 1).padStart(2, "0");
-      STATE.customers.push({ id, name: n.name.trim(), nit: n.nit.trim(), nrc: n.nrc.trim(), limit: parseFloat(n.limit) || 0, days: parseInt(n.days, 10) || 30 });
-      saveState(); sCfg.custId = id; showToast(`Cliente ${id} agregado a DEBITORES y seleccionado.`); slRenderPanel();
-    }
-
-    function slRenderPanel() {
-      const el = document.getElementById("slJsonPanel"); if (!el) return;
-      if (!SOBJ) { el.innerHTML = ""; return; }
-      const i = SOBJ, c = sCfg, e = slCalc(), cu = STATE.customers.find(x => x.id === c.custId);
-      const sumD = obR2(e.lines.reduce((s, l) => s + l.debit, 0)), sumC = obR2(e.lines.reduce((s, l) => s + l.credit, 0));
-      let cuBox;
-      if (cu) {
-        const pend = slPending(cu.id), over = !i.isCredit && e.coll === "11030101" && cu.limit > 0 && (pend + e.payable) > cu.limit;
-        cuBox = `<div class="toast-ok" style="padding:10px 14px;border-radius:8px;margin-bottom:12px">✔ Cliente identificado: <strong>${cu.id} — ${obEsc(cu.name)}</strong> (por NIT/DUI/NRC/nombre). Seleccionado automáticamente.</div>` +
-          (over ? `<div style="background:var(--amber-bg);border:1px solid #fde68a;color:#92400e;padding:10px 14px;border-radius:8px;margin-bottom:12px">⚠ <strong>Límite de crédito excedido:</strong> saldo pendiente ${fmtMoney(pend)} + esta factura ${fmtMoney(e.payable)} = ${fmtMoney(pend + e.payable)} &gt; límite ${fmtMoney(cu.limit)}. Puedes continuar bajo tu criterio contable.</div>` : "");
-      } else cuBox = `<div style="background:var(--amber-bg);border:1px solid #fde68a;color:#92400e;padding:12px 14px;border-radius:8px;margin-bottom:12px">
-          <strong>⚠ Cliente nuevo — no existe en DEBITORES.</strong> Revisa los datos del receptor y agrégalo sin perder el JSON:
-          <div class="form-grid" style="margin-top:10px">
-            <div class="field"><label>Nombre / Razón Social</label><input class="input" value="${obEsc(c.nv.name)}" oninput="sCfg.nv.name=this.value"></div>
-            <div class="field"><label>NIT / DUI</label><input class="input tabular" value="${obEsc(c.nv.nit)}" oninput="sCfg.nv.nit=this.value"></div>
-            <div class="field"><label>NRC</label><input class="input tabular" value="${obEsc(c.nv.nrc)}" oninput="sCfg.nv.nrc=this.value"></div>
-            <div class="field"><label>Límite de Crédito</label><input type="number" class="input tabular" value="${c.nv.limit}" oninput="sCfg.nv.limit=this.value"></div>
-            <div class="field"><label>Días de Crédito</label><input type="number" class="input tabular" value="${c.nv.days}" oninput="sCfg.nv.days=this.value"></div>
-          </div><button class="btn btn-primary btn-sm" onclick="slAddCustomer()">+ Agregar a DEBITORES y Seleccionar</button></div>`;
-      const sugBox = c.sug ? `<div style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;padding:10px 14px;border-radius:8px;margin-bottom:12px">💡 <strong>Cuenta de ingreso sugerida:</strong> ${c.sug.code} — ${obEsc(getAccount(c.sug.code).name)} <span style="opacity:.75">(${obEsc(c.sug.why)})</span>${c.acc !== c.sug.code ? `<button class="btn btn-sm btn-secondary" style="margin-left:8px" onclick="slSet('acc','${c.sug.code}')">Usar sugerida</button>` : ""}</div>`
-        : `<div style="background:var(--amber-bg);padding:10px 14px;border-radius:8px;margin-bottom:12px;color:#92400e">No se detectó cuenta de ingreso con certeza; selecciónala manualmente.</div>`;
-      el.innerHTML = `<div class="card" style="border-left:4px solid var(--emerald)">
-        <div class="card-title">⚡ Contabilización Asistida de Venta · ${obEsc(i.tipoNombre)} ${i.tipoDte ? "(" + i.tipoDte + ")" : ""}</div>
-        <div class="form-grid" style="margin-bottom:12px">
-          <div><small>N° Control / Referencia</small><div class="tabular" style="word-break:break-all"><strong>${obEsc(i.ref)}</strong></div></div>
-          <div><small>Fecha emisión</small><div class="tabular"><strong>${i.date}</strong></div></div>
-          <div><small>Cliente (receptor)</small><div><strong>${obEsc(i.cliente.nombre)}</strong>${i.cliente.comercial ? "<br>" + obEsc(i.cliente.comercial) : ""}</div></div>
-          <div><small>NIT·DUI / NRC</small><div class="tabular">${obEsc(i.cliente.nit || "—")} / ${obEsc(i.cliente.nrc || "—")}</div></div>
-          <div><small>Actividad / Contacto</small><div>${obEsc(i.cliente.actividad || "—")}<br>${obEsc([i.cliente.telefono, i.cliente.correo].filter(Boolean).join(" · "))}</div></div>
-        </div>
-        <div class="table-wrap"><table><thead><tr><th>Cant.</th><th>Descripción</th><th style="text-align:right">P. Unit.</th><th style="text-align:right">Subtotal</th></tr></thead>
-          <tbody>${i.items.map(t => `<tr><td class="tabular">${t.qty}</td><td>${obEsc(t.desc)}</td><td class="tabular" style="text-align:right">${fmtMoney(t.unit)}</td><td class="tabular" style="text-align:right">${fmtMoney(t.sub)}</td></tr>`).join("") || `<tr><td colspan="4">Sin ítems detallados</td></tr>`}</tbody></table></div>
-        <div class="tabular" style="margin:10px 0;display:flex;gap:18px;flex-wrap:wrap;font-size:13px">
-          <span>Gravado: <strong>${fmtMoney(i.gravado)}</strong></span><span>Exento: <strong>${fmtMoney(i.exento)}</strong></span><span>IVA Débito: <strong>${fmtMoney(e.iva)}</strong></span>
-          <span>IVA Retenido (1107): <strong>${fmtMoney(i.retencion)}</strong></span><span>Total a cobrar: <strong>${fmtMoney(e.payable)}</strong></span>
-          ${i.totalJson && Math.abs(i.totalJson - e.payable) > 0.01 ? `<span style="color:var(--crimson)">⚠ El JSON indica total ${fmtMoney(i.totalJson)}</span>` : ""}</div>
-        ${cuBox}${sugBox}
-        <div class="form-grid">
-          <div class="field"><label>Cliente (DEBITORES)</label><select onchange="slSet('custId',this.value)"><option value="">— Seleccionar —</option>${STATE.customers.map(x => `<option value="${x.id}" ${x.id === c.custId ? "selected" : ""}>${x.id} — ${obEsc(x.name)}</option>`).join("")}</select></div>
-          <div class="field"><label>Cuenta de Ingreso (filtrar)</label><input class="input" placeholder="Buscar código o nombre…" value="${obEsc(c.filter)}" oninput="slFilter(this.value)" style="margin-bottom:6px">
-            <select id="slAccSel" onchange="slSet('acc',this.value)">${slAccOptions()}</select>
-            <label style="display:flex;gap:6px;align-items:center;margin-top:6px;font-weight:400"><input type="checkbox" ${c.showAll ? "checked" : ""} onchange="slSet('showAll',this.checked)"> Mostrar todo el catálogo (${STATE.accounts.length} cuentas)</label></div>
-          <div class="field"><label>IVA Débito Fiscal</label><select onchange="slSet('ivaAcc',this.value)">
-            <option value="210601" ${c.ivaAcc === "210601" ? "selected" : ""}>Contribuyentes 13% (210601)</option><option value="210602" ${c.ivaAcc === "210602" ? "selected" : ""}>Consumidor Final 13% (210602)</option><option value="EXENTO" ${c.ivaAcc === "EXENTO" ? "selected" : ""}>Venta Exenta / Exportación (0% IVA)</option></select></div>
-          <div class="field"><label>Cuenta de cobro / cartera</label><select ${i.isCredit ? "disabled" : ""} onchange="slSet('coll',this.value)">
-            <option value="11030101" ${e.coll === "11030101" ? "selected" : ""}>11030101 — Clientes (al crédito)</option><option value="110101" ${c.coll === "110101" ? "selected" : ""}>110101 — Caja General (contado)</option><option value="1101030101" ${c.coll === "1101030101" ? "selected" : ""}>1101030101 — Banco Agrícola (contado)</option></select></div>
-        </div>
-        <div class="card-title" style="margin-top:14px">Previsualización del Asiento Contable en CODEX ${i.isCredit ? "<span class='badge b-amber'>Nota de crédito: asiento inverso</span>" : ""}</div>
-        <div class="table-wrap"><table><thead><tr><th>Cuenta</th><th>Nombre</th><th style="text-align:right">Debe</th><th style="text-align:right">Haber</th></tr></thead><tbody>
-          ${e.lines.map(l => `<tr><td class="tabular">${l.acc}</td><td>${obEsc(getAccount(l.acc).name)}</td><td class="tabular" style="text-align:right">${l.debit ? fmtMoney(l.debit) : ""}</td><td class="tabular" style="text-align:right">${l.credit ? fmtMoney(l.credit) : ""}</td></tr>`).join("")}
-          <tr style="font-weight:700"><td colspan="2">Totales ${sumD === sumC ? "✔ cuadrado" : "✘ descuadrado"}</td><td class="tabular" style="text-align:right">${fmtMoney(sumD)}</td><td class="tabular" style="text-align:right">${fmtMoney(sumC)}</td></tr></tbody></table></div>
-        <div style="margin-top:12px;display:flex;gap:8px"><button class="btn btn-emerald" onclick="slConfirm()">✓ Confirmar y Contabilizar Venta JSON</button><button class="btn btn-secondary" onclick="SOBJ=null;slRenderPanel()">Descartar</button></div></div>`;
-    }
-
-    function slConfirm() {
-      const i = SOBJ, c = sCfg;
-      if (!c.custId) return showToast("Selecciona o agrega el cliente antes de contabilizar.", true);
-      const cu = STATE.customers.find(x => x.id === c.custId), e = slCalc();
-      if (e.payable <= 0) return showToast("El total a cobrar debe ser mayor a cero.", true);
-      const doc = postJournalEntry({ date: i.date, module: "FIDES", desc: `${i.isCredit ? "Nota de Crédito" : "Factura de Venta"} JSON ${i.ref} — ${cu.name}`, lines: e.lines });
-      if (!doc) return;
-      if (!i.isCredit) {
-        const d = new Date(i.date + "T00:00:00"); d.setDate(d.getDate() + (cu.days || 30));
-        const credit = e.coll === "11030101";
-        STATE.arInvoices.unshift({ id: "AR-" + (2000 + STATE.arInvoices.length + 1), customerId: cu.id, ref: i.ref, date: i.date, due: d.toISOString().slice(0, 10), total: e.payable, collected: credit ? 0 : e.payable });
-      }
-      saveState();
-      showToast(`Venta ${i.ref} contabilizada (${doc.docId}) por ${fmtMoney(e.payable)}${i.isCredit ? " — nota de crédito, sin nueva cuenta por cobrar" : ""}.`);
-      SOBJ = null; sCfg = null;
-      navigate("PENDENTIA");
-    }
-
     function renderEmissio(container) {
       container.innerHTML = `
         <div class="page-header">
@@ -3206,22 +3057,8 @@
             <div class="page-title">EMISSIO · Emisión de Facturas de Venta</div>
             <div class="page-sub">Contabiliza automáticamente Clientes (11030101), Ingresos (Clase 5) e IVA Débito Fiscal (210601)</div>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn btn-primary" onclick="document.getElementById('slFile').click()">⚡ Importar JSON de Venta (Contabilización Asistida)</button>
-            <button class="btn btn-secondary" onclick="slDownloadSample()">⬇ Descargar DTE Venta JSON de Prueba</button>
-          </div>
         </div>
-        <input id="slFile" type="file" accept=".json,application/json" style="display:none" onchange="slHandleFile(this.files[0]);this.value=''">
-        <div class="dropzone" style="margin-bottom:16px" onclick="document.getElementById('slFile').click()"
-          ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')"
-          ondrop="event.preventDefault();this.classList.remove('drag');slHandleFile(event.dataTransfer.files[0])">
-          <div style="font-size:26px">🧾</div>
-          <div><strong>Arrastra aquí tu archivo .json de venta emitida</strong> (DTE 01/03/05/11 o factura de venta genérica)</div>
-          <small style="color:var(--text-muted)">o haz clic para seleccionarlo</small>
-        </div>
-        <div id="slJsonPanel"></div>
         <div class="card">
-          <div class="card-title">Contabilización Manual de Factura de Venta</div>
           <div class="form-grid">
             <div class="field">
               <label>Cliente</label>
@@ -3247,7 +3084,6 @@
           <button class="btn btn-primary" onclick="postCustomerInvoice()">Emitir Factura y Contabilizar</button>
         </div>
       `;
-      slRenderPanel(); // conserva el JSON escaneado al re-renderizar
     }
 
     function postCustomerInvoice() {
@@ -3631,6 +3467,649 @@
     }
 
     /* =========================================================================
+       12B. SALARIUM · PLANILLA & RRHH (quincenal: pagos el 15 y el 30)
+       Único dato a digitar por quincena: horas extra diurnas y nocturnas.
+       ========================================================================= */
+    const pr2 = n => Math.round((Number(n) || 0) * 100) / 100;
+    const APP_TODAY = "2026-12-08";
+
+    const PLN_EXP = {
+      ADM: { sal: "41020101", ot: "41020102", erIsss: "41020109", erAfp: "41020110", erIns: "41020111", agu: "41020104", vac: "41020105" },
+      VEN: { sal: "41030101", ot: "41030104", erIsss: "41030111", erAfp: "41030112", erIns: "41030113", agu: "41030106", vac: "41030107" }
+    };
+    const PLN_DEPT = { ADM: "Administración", VEN: "Ventas y Distribución" };
+    const PLN_AFP = {
+      CRECER: { label: "AFP Crecer", emp: "2104020202", er: "21050107" },
+      CONFIA: { label: "AFP Confía", emp: "2104020203", er: "21050108" }
+    };
+    const PLN_ACC = { net: "21050101", isss: "21040201", erIsss: "21050106", isr: "21040204", agu: "21050103", vac: "21050104" };
+
+    /* Tablas de retención ISR (vigentes desde mayo 2025; base = salario − ISSS − AFP) */
+    function isrQuincenal(t) {
+      if (t <= 275) return 0;
+      if (t <= 447.62) return (t - 275) * 0.10 + 8.83;
+      if (t <= 1019.05) return (t - 447.62) * 0.20 + 30;
+      return (t - 1019.05) * 0.30 + 144.28;
+    }
+    function isrMensual(t) {
+      if (t <= 550) return 0;
+      if (t <= 895.24) return (t - 550) * 0.10 + 17.67;
+      if (t <= 2038.10) return (t - 895.24) * 0.20 + 60;
+      return (t - 2038.10) * 0.30 + 288.57;
+    }
+
+    function plnPeriod(year, month, q) {
+      const y = String(year), mm = String(month).padStart(2, "0"), qq = Number(q);
+      const last = new Date(Number(y), Number(mm), 0).getDate();
+      const pad = n => String(n).padStart(2, "0");
+      return {
+        year: y, mm, q: qq,
+        from: `${y}-${mm}-${qq === 1 ? "01" : "16"}`,
+        to: `${y}-${mm}-${pad(qq === 1 ? 15 : last)}`,
+        payDate: `${y}-${mm}-${pad(qq === 1 ? 15 : Math.min(30, last))}`,
+        endC: qq === 1 ? 15 : 30,
+        key: `${y}-${mm}-Q${qq}`,
+        label: `${qq === 1 ? "1ª" : "2ª"} quincena de ${MONTH_NAMES[Number(mm) - 1]} ${y}`
+      };
+    }
+    function plnRunExists(key) { return STATE.payrollRuns.some(r => r.key === key && r.status !== "reversed"); }
+
+    /* Cálculo completo de un empleado para una quincena */
+    function plnCalcLine(emp, per, inp, cfg) {
+      const hd = emp.hireDate || "1900-01-01";
+      if (hd > per.to) return null;
+      let days = 15;
+      if (hd >= per.from) {
+        const hdn = Number(hd.slice(8, 10)) || 1;
+        days = Math.max(1, per.endC - Math.min(hdn, per.endC) + 1);
+      }
+      const daily = Number(emp.salary) / 30;
+      const hour = daily / (cfg.hoursDay || 8);
+      const base = pr2(daily * days);
+      const otD = Math.max(0, Number(inp.otD) || 0), otN = Math.max(0, Number(inp.otN) || 0);
+      const otDAmt = pr2(otD * hour * cfg.otDMult), otNAmt = pr2(otN * hour * cfg.otNMult);
+      const ot = pr2(otDAmt + otNAmt);
+      const gross = pr2(base + ot);
+      const isssBase = Math.min(gross, cfg.isssCap / 2), afpBase = Math.min(gross, cfg.afpCap / 2);
+      const isss = pr2(isssBase * cfg.isssEmp / 100);
+      const afp = pr2(afpBase * cfg.afpEmp / 100);
+      const isr = pr2(isrQuincenal(gross - isss - afp));
+      const net = pr2(gross - isss - afp - isr);
+      return {
+        empId: emp.id, name: emp.name, dept: emp.dept, afpType: emp.afp, days,
+        otD, otN, otDAmt, otNAmt, ot, base, gross, isss, afp, isr, net,
+        erIsss: pr2(isssBase * cfg.isssEr / 100),
+        erAfp: pr2(afpBase * cfg.afpEr / 100),
+        erIns: pr2(gross * cfg.insaforp / 100),
+        provAgu: cfg.provision ? pr2(base * cfg.aguDays / 360) : 0,
+        provVac: cfg.provision ? pr2(base * (cfg.vacDays / 30) * (1 + cfg.vacBonus / 100) / 12) : 0
+      };
+    }
+
+    const PLN_SUM_KEYS = ["otD", "otN", "otDAmt", "otNAmt", "ot", "base", "gross", "isss", "afp", "isr", "net", "erIsss", "erAfp", "erIns", "provAgu", "provVac"];
+    function plnTotals(lines) {
+      const t = {};
+      PLN_SUM_KEYS.forEach(k => t[k] = pr2(lines.reduce((s, l) => s + (l[k] || 0), 0)));
+      return t;
+    }
+
+    function plnObligations(lines, cfg) {
+      const o = {};
+      const add = (a, v) => { if (v > 0) o[a] = pr2((o[a] || 0) + v); };
+      lines.forEach(l => {
+        const af = PLN_AFP[l.afpType] || PLN_AFP.CRECER;
+        add(PLN_ACC.isss, l.isss); add(PLN_ACC.erIsss, l.erIsss);
+        add(af.emp, l.afp); add(af.er, l.erAfp);
+        add(cfg.insaAcc, l.erIns); add(PLN_ACC.isr, l.isr);
+      });
+      return o;
+    }
+
+    function plnBuildEntry(lines, cfg) {
+      const m = {};
+      const add = (acc, d, c) => {
+        if (!(d > 0 || c > 0)) return;
+        const x = m[acc] || (m[acc] = { acc, debit: 0, credit: 0 });
+        x.debit = pr2(x.debit + d); x.credit = pr2(x.credit + c);
+      };
+      lines.forEach(l => {
+        const X = PLN_EXP[l.dept] || PLN_EXP.ADM;
+        add(X.sal, l.base, 0); add(X.ot, l.ot, 0);
+        add(X.erIsss, l.erIsss, 0); add(X.erAfp, l.erAfp, 0); add(X.erIns, l.erIns, 0);
+        add(X.agu, l.provAgu, 0); add(X.vac, l.provVac, 0);
+        add(PLN_ACC.net, 0, l.net);
+        add(PLN_ACC.agu, 0, l.provAgu); add(PLN_ACC.vac, 0, l.provVac);
+      });
+      const ob = plnObligations(lines, cfg);
+      Object.keys(ob).forEach(a => add(a, 0, ob[a]));
+      const arr = Object.values(m);
+      const byCode = (a, b) => a.acc.localeCompare(b.acc);
+      return arr.filter(x => x.debit > 0).sort(byCode).concat(arr.filter(x => x.debit === 0).sort(byCode));
+    }
+
+    /* ---------- Borrador de la planilla (solo horas extra) ---------- */
+    let plnDraft = null;
+    function plnInitDraft() {
+      if (plnDraft) return;
+      let y = Number(APP_TODAY.slice(0, 4)), m = Number(APP_TODAY.slice(5, 7)), q = Number(APP_TODAY.slice(8, 10)) <= 15 ? 1 : 2;
+      for (let i = 0; i < 24 && plnRunExists(plnPeriod(y, m, q).key); i++) {
+        if (q === 1) q = 2; else { q = 1; m++; if (m > 12) { m = 1; y++; } }
+      }
+      plnDraft = { year: String(y), month: String(m).padStart(2, "0"), q, inputs: {} };
+    }
+    function plnSetPeriod() {
+      plnDraft = {
+        year: document.getElementById("plnY").value,
+        month: document.getElementById("plnM").value,
+        q: Number(document.getElementById("plnQ").value),
+        inputs: {}
+      };
+      renderView();
+    }
+    function plnIn(id, field, val) {
+      plnDraft.inputs[id] = plnDraft.inputs[id] || {};
+      plnDraft.inputs[id][field] = val;
+      plnUpdateCalc();
+    }
+    function plnCompute() {
+      const d = plnDraft, per = plnPeriod(d.year, d.month, d.q), cfg = STATE.payrollConfig;
+      const lines = [];
+      STATE.employees.filter(e => e.status === "active").forEach(e => {
+        const l = plnCalcLine(e, per, d.inputs[e.id] || {}, cfg);
+        if (l) lines.push(l);
+      });
+      return { per, cfg, lines, totals: plnTotals(lines), entry: plnBuildEntry(lines, cfg) };
+    }
+
+    function renderStipendium(container) {
+      plnInitDraft();
+      const d = plnDraft, per = plnPeriod(d.year, d.month, d.q);
+      const years = Object.keys(STATE.fiscalYears).sort();
+      if (!years.includes(d.year)) years.push(d.year);
+      const open = isPeriodOpen(per.payDate), exists = plnRunExists(per.key);
+      const act = STATE.employees.filter(e => e.status === "active");
+      const cfg = STATE.payrollConfig;
+
+      if (!act.length) {
+        container.innerHTML = `
+          <div class="page-header"><div>
+            <div class="page-title">STIPENDIUM · Planilla Quincenal (pagos el 15 y el 30)</div>
+            <div class="page-sub">Primero registra a tu personal en PERSONAE.</div>
+          </div></div>
+          <div class="card"><button class="btn btn-primary" onclick="navigate('PERSONAE')">Ir a Expediente de Personal</button></div>`;
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <div class="page-title">STIPENDIUM · Planilla Quincenal (pagos el 15 y el 30)</div>
+            <div class="page-sub">Solo digita las horas extra diurnas y nocturnas. ISSS, AFP, Renta, aportes patronales y el asiento contable se calculan automáticamente.</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-secondary" onclick="navigate('LEGES')">⚙ Parámetros ISSS / AFP / Renta</button>
+            <button class="btn btn-secondary" onclick="navigate('PERSONAE')">Personal</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="form-grid">
+            <div class="field"><label>Año fiscal</label>
+              <select id="plnY" onchange="plnSetPeriod()">${years.map(y => `<option value="${y}" ${y === d.year ? "selected" : ""}>${y}</option>`).join("")}</select></div>
+            <div class="field"><label>Mes</label>
+              <select id="plnM" onchange="plnSetPeriod()">${MONTH_NAMES.map((n, i) => { const mm = String(i + 1).padStart(2, "0"); return `<option value="${mm}" ${mm === d.month ? "selected" : ""}>${n}</option>`; }).join("")}</select></div>
+            <div class="field"><label>Quincena</label>
+              <select id="plnQ" onchange="plnSetPeriod()">
+                <option value="1" ${d.q === 1 ? "selected" : ""}>1ª quincena · días 1–15 · pago el 15</option>
+                <option value="2" ${d.q === 2 ? "selected" : ""}>2ª quincena · días 16–fin de mes · pago el 30</option>
+              </select></div>
+            <div class="field"><label>Fecha de pago y contabilización</label>
+              <div style="padding-top:6px"><strong class="tabular">${per.payDate}</strong>
+              <span class="badge ${open ? "b-emerald" : "b-crimson"}" style="margin-left:6px">${open ? "Período abierto" : "Período cerrado"}</span>
+              ${exists ? `<span class="badge b-amber" style="margin-left:4px">Ya contabilizada</span>` : ""}</div></div>
+          </div>
+          <div class="row-note">Hora extra = salario mensual ÷ 30 ÷ ${cfg.hoursDay} h × factor (diurna ×${cfg.otDMult} · nocturna ×${cfg.otNMult}). Factores y tasas se editan en LEGES. Empleados con ingreso a mitad de quincena se prorratean solos.</div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Total devengado</div><div class="kpi-val tabular" id="pl-k-gross"></div><div class="kpi-foot">Sueldo base + horas extra</div></div>
+          <div class="kpi-card"><div class="kpi-label">Deducciones del empleado</div><div class="kpi-val tabular" id="pl-k-ded"></div><div class="kpi-foot">ISSS + AFP + Renta</div></div>
+          <div class="kpi-card"><div class="kpi-label">Neto a pagar</div><div class="kpi-val tabular" id="pl-k-net" style="color:var(--emerald)"></div><div class="kpi-foot">A Sueldos por Pagar (21050101)</div></div>
+          <div class="kpi-card"><div class="kpi-label">Aportes patronales</div><div class="kpi-val tabular" id="pl-k-er"></div><div class="kpi-foot">ISSS + AFP + INSAFORP</div></div>
+          <div class="kpi-card"><div class="kpi-label">Costo total para la empresa</div><div class="kpi-val tabular" id="pl-k-cost"></div><div class="kpi-foot">Devengado + patronal</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Planilla · ${per.label}</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr>
+                <th>Empleado</th><th class="num">Días</th><th class="num">Sueldo base</th>
+                <th class="num" style="background:#eff6ff;color:#1d4ed8">H.E. Diurnas (hrs)</th>
+                <th class="num" style="background:#eff6ff;color:#1d4ed8">H.E. Nocturnas (hrs)</th>
+                <th class="num">Monto H.E.</th><th class="num">Devengado</th>
+                <th class="num">ISSS</th><th class="num">AFP</th><th class="num">Renta</th><th class="num">Neto a pagar</th>
+              </tr></thead>
+              <tbody>
+                ${act.map(e => {
+                  const inp = d.inputs[e.id] || {};
+                  return `<tr>
+                    <td><strong>${obEsc(e.name)}</strong><div class="row-note">${e.id} · ${PLN_DEPT[e.dept] || e.dept} · ${fmtMoney(e.salary)}/mes · ${(PLN_AFP[e.afp] || PLN_AFP.CRECER).label}</div></td>
+                    <td class="num" id="pl-days-${e.id}"></td>
+                    <td class="num" id="pl-base-${e.id}"></td>
+                    <td class="num"><input class="input in-sm" type="number" min="0" step="0.5" placeholder="0" value="${inp.otD || ""}" oninput="plnIn('${e.id}','otD',this.value)"></td>
+                    <td class="num"><input class="input in-sm" type="number" min="0" step="0.5" placeholder="0" value="${inp.otN || ""}" oninput="plnIn('${e.id}','otN',this.value)"></td>
+                    <td class="num" id="pl-ot-${e.id}"></td>
+                    <td class="num" id="pl-gross-${e.id}"></td>
+                    <td class="num" id="pl-isss-${e.id}"></td>
+                    <td class="num" id="pl-afp-${e.id}"></td>
+                    <td class="num" id="pl-isr-${e.id}"></td>
+                    <td class="num"><strong id="pl-net-${e.id}"></strong></td>
+                  </tr>`;
+                }).join("")}
+                <tr style="background:#f8fafc;font-weight:800">
+                  <td>TOTALES</td><td></td><td class="num" id="pl-t-base"></td>
+                  <td class="num" id="pl-t-otD"></td><td class="num" id="pl-t-otN"></td>
+                  <td class="num" id="pl-t-ot"></td><td class="num" id="pl-t-gross"></td>
+                  <td class="num" id="pl-t-isss"></td><td class="num" id="pl-t-afp"></td>
+                  <td class="num" id="pl-t-isr"></td><td class="num" id="pl-t-net"></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Asiento que se generará en CODEX</span>
+            <button class="btn btn-emerald" onclick="plnPost()">✓ Contabilizar Planilla</button>
+          </div>
+          <div id="plnPreview"></div>
+        </div>
+      `;
+      plnUpdateCalc();
+    }
+
+    function plnUpdateCalc() {
+      const { lines, totals, entry } = plnCompute();
+      const by = {}; lines.forEach(l => by[l.empId] = l);
+      const set = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+      STATE.employees.filter(e => e.status === "active").forEach(e => {
+        const l = by[e.id];
+        set("pl-days-" + e.id, l ? l.days : "—");
+        ["base", "ot", "gross", "isss", "afp", "isr", "net"].forEach(k => set(`pl-${k}-${e.id}`, l ? fmtMoney(l[k]) : "—"));
+      });
+      ["base", "ot", "gross", "isss", "afp", "isr", "net"].forEach(k => set("pl-t-" + k, fmtMoney(totals[k])));
+      set("pl-t-otD", totals.otD); set("pl-t-otN", totals.otN);
+      const er = pr2(totals.erIsss + totals.erAfp + totals.erIns);
+      set("pl-k-gross", fmtMoney(totals.gross));
+      set("pl-k-ded", fmtMoney(pr2(totals.isss + totals.afp + totals.isr)));
+      set("pl-k-net", fmtMoney(totals.net));
+      set("pl-k-er", fmtMoney(er));
+      set("pl-k-cost", fmtMoney(pr2(totals.gross + er + totals.provAgu + totals.provVac)));
+      const pv = document.getElementById("plnPreview");
+      if (pv) {
+        const sd = pr2(entry.reduce((s, x) => s + x.debit, 0)), sc = pr2(entry.reduce((s, x) => s + x.credit, 0));
+        pv.innerHTML = `<div class="table-wrap"><table>
+          <thead><tr><th>Cuenta</th><th>Nombre</th><th class="num">Debe</th><th class="num">Haber</th></tr></thead>
+          <tbody>${entry.map(x => `<tr><td class="tabular">${x.acc}</td><td>${obEsc(getAccount(x.acc).name)}</td><td class="num">${x.debit ? fmtMoney(x.debit) : ""}</td><td class="num">${x.credit ? fmtMoney(x.credit) : ""}</td></tr>`).join("")}
+          <tr style="font-weight:800;background:#f8fafc"><td colspan="2">Totales ${sd === sc ? "✔ cuadrado" : "✘ descuadrado"}</td><td class="num">${fmtMoney(sd)}</td><td class="num">${fmtMoney(sc)}</td></tr></tbody>
+        </table></div>`;
+      }
+    }
+
+    function plnPost() {
+      const { per, cfg, lines, totals, entry } = plnCompute();
+      if (!lines.length) return showToast("No hay empleados activos para esta quincena.", true);
+      if (plnRunExists(per.key)) return showToast(`Ya existe una planilla contabilizada para la ${per.label}. Anúlala en REVOCATIO si necesitas reprocesarla.`, true);
+      ensureAccount(cfg.insaAcc, "Insaforp Por Pagar (Cuota Patronal)");
+      const doc = postJournalEntry({
+        date: per.payDate, module: "SALARIUM",
+        desc: `Planilla ${per.label} — ${lines.length} empleado(s)`,
+        lines: entry.map(x => ({ acc: x.acc, debit: x.debit, credit: x.credit }))
+      });
+      if (!doc) return;
+      let id = `PLN-${per.year}-${per.mm}-Q${per.q}`;
+      const n = STATE.payrollRuns.filter(r => r.id.startsWith(id)).length;
+      if (n) id += `-R${n}`;
+      STATE.payrollRuns.unshift({
+        id, key: per.key, year: per.year, month: per.mm, q: per.q, label: per.label,
+        from: per.from, to: per.to, payDate: per.payDate, status: "posted",
+        docId: doc.docId, payDocId: null, paidDate: null, remitDocId: null,
+        lines, totals, obl: plnObligations(lines, cfg)
+      });
+      saveState();
+      plnDraft = null;
+      plnDetailId = id;
+      showToast(`Planilla ${per.label} contabilizada (${doc.docId}). Neto a pagar: ${fmtMoney(totals.net)}.`);
+      navigate("ALLOCATIO");
+    }
+
+    /* ---------- PERSONAE · Expediente de personal ---------- */
+    let empEditId = null;
+    function renderPersonae(container) {
+      const cfg = STATE.payrollConfig, emps = STATE.employees;
+      const act = emps.filter(e => e.status === "active");
+      const monthly = pr2(act.reduce((s, e) => s + Number(e.salary), 0));
+      const erMonthly = pr2(act.reduce((s, e) => s + Math.min(e.salary, cfg.isssCap) * cfg.isssEr / 100 + Math.min(e.salary, cfg.afpCap) * cfg.afpEr / 100 + e.salary * cfg.insaforp / 100, 0));
+      const ed = emps.find(e => e.id === empEditId) || { name: "", dui: "", nit: "", isss: "", nup: "", dept: "ADM", position: "", salary: "", hireDate: APP_TODAY, afp: "CRECER" };
+      const v = x => obEsc(x == null ? "" : x);
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <div class="page-title">PERSONAE · Expediente de Personal</div>
+            <div class="page-sub">Altas, salarios base, AFP y centro de costo (Administración / Ventas)</div>
+          </div>
+          <button class="btn btn-primary" onclick="navigate('STIPENDIUM')">Ir a Planilla Quincenal</button>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Personal activo</div><div class="kpi-val tabular">${act.length}</div><div class="kpi-foot">${emps.length - act.length} dado(s) de baja</div></div>
+          <div class="kpi-card"><div class="kpi-label">Salarios base mensuales</div><div class="kpi-val tabular">${fmtMoney(monthly)}</div><div class="kpi-foot">2 planillas: 15 y 30</div></div>
+          <div class="kpi-card"><div class="kpi-label">Carga patronal estimada / mes</div><div class="kpi-val tabular">${fmtMoney(erMonthly)}</div><div class="kpi-foot">ISSS + AFP + INSAFORP</div></div>
+        </div>
+        <div class="card">
+          <div class="card-title">${empEditId ? "Editar empleado " + empEditId : "Alta de Nuevo Empleado"}</div>
+          <div class="form-grid">
+            <div class="field" style="grid-column: span 2"><label>Nombre completo</label><input id="empName" class="input" value="${v(ed.name)}"></div>
+            <div class="field"><label>Puesto</label><input id="empPos" class="input" value="${v(ed.position)}"></div>
+            <div class="field"><label>Departamento (centro de costo)</label>
+              <select id="empDept"><option value="ADM" ${ed.dept === "ADM" ? "selected" : ""}>Administración</option><option value="VEN" ${ed.dept === "VEN" ? "selected" : ""}>Ventas y Distribución</option></select></div>
+            <div class="field"><label>Salario mensual ($)</label><input id="empSal" type="number" step="0.01" class="input num" value="${v(ed.salary)}"></div>
+            <div class="field"><label>Fecha de ingreso</label><input id="empHire" type="date" class="input tabular" value="${v(ed.hireDate)}"></div>
+            <div class="field"><label>AFP</label>
+              <select id="empAfp"><option value="CRECER" ${ed.afp === "CRECER" ? "selected" : ""}>AFP Crecer</option><option value="CONFIA" ${ed.afp === "CONFIA" ? "selected" : ""}>AFP Confía</option></select></div>
+            <div class="field"><label>DUI</label><input id="empDui" class="input tabular" value="${v(ed.dui)}"></div>
+            <div class="field"><label>NIT</label><input id="empNit" class="input tabular" value="${v(ed.nit)}"></div>
+            <div class="field"><label>N° ISSS</label><input id="empIsss" class="input tabular" value="${v(ed.isss)}"></div>
+            <div class="field"><label>NUP (AFP)</label><input id="empNup" class="input tabular" value="${v(ed.nup)}"></div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-primary" onclick="plnSaveEmp()">${empEditId ? "Guardar Cambios" : "Registrar Empleado"}</button>
+            ${empEditId ? `<button class="btn btn-secondary" onclick="empEditId=null;renderView()">Cancelar edición</button>` : ""}
+          </div>
+        </div>
+        <div class="card">
+          ${emps.length ? `<div class="table-wrap"><table>
+            <thead><tr><th>Código</th><th>Empleado</th><th>Puesto</th><th>Depto.</th><th>AFP</th><th class="num">Salario mensual</th><th>Ingreso</th><th>Estado</th><th></th></tr></thead>
+            <tbody>${emps.map(e => `<tr>
+              <td class="tabular"><strong>${e.id}</strong></td>
+              <td>${obEsc(e.name)}<div class="row-note">DUI ${obEsc(e.dui || "—")} · NIT ${obEsc(e.nit || "—")}</div></td>
+              <td>${obEsc(e.position || "")}</td><td>${PLN_DEPT[e.dept] || e.dept}</td>
+              <td>${(PLN_AFP[e.afp] || PLN_AFP.CRECER).label}</td>
+              <td class="num">${fmtMoney(e.salary)}</td><td class="tabular">${e.hireDate}</td>
+              <td><span class="badge ${e.status === "active" ? "b-emerald" : "b-slate"}">${e.status === "active" ? "Activo" : "Baja"}</span></td>
+              <td style="white-space:nowrap"><button class="btn btn-sm btn-secondary" onclick="plnEditEmp('${e.id}')">Editar</button>
+                <button class="btn btn-sm btn-secondary" onclick="plnToggleEmp('${e.id}')">${e.status === "active" ? "Dar de baja" : "Reactivar"}</button></td>
+            </tr>`).join("")}</tbody></table></div>`
+          : `<p style="color:var(--text-muted);margin-bottom:12px">Aún no hay empleados registrados.</p>
+             <button class="btn btn-secondary" onclick="plnLoadDemoEmployees()">Cargar empleados de demostración</button>`}
+        </div>`;
+    }
+    function plnEditEmp(id) { empEditId = id; renderView(); window.scrollTo && document.querySelector(".workspace").scrollTo(0, 0); }
+    function plnToggleEmp(id) {
+      const e = STATE.employees.find(x => x.id === id); if (!e) return;
+      e.status = e.status === "active" ? "inactive" : "active";
+      saveState(); showToast(`${e.name}: ${e.status === "active" ? "reactivado" : "dado de baja"}. Aplica desde la próxima planilla.`); renderView();
+    }
+    function plnLoadDemoEmployees() {
+      plnDemoEmployees().forEach(e => STATE.employees.push(e));
+      saveState(); showToast("Empleados de demostración cargados."); renderView();
+    }
+    function plnSaveEmp() {
+      const g = id => document.getElementById(id).value.trim();
+      const name = g("empName"), salary = parseFloat(document.getElementById("empSal").value) || 0, hire = document.getElementById("empHire").value;
+      if (!name) return showToast("Ingresa el nombre completo del empleado.", true);
+      if (salary <= 0) return showToast("Ingresa un salario mensual mayor a cero.", true);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(hire)) return showToast("Ingresa una fecha de ingreso válida.", true);
+      const data = { name, dui: g("empDui"), nit: g("empNit"), isss: g("empIsss"), nup: g("empNup"), position: g("empPos"), dept: g("empDept"), salary: pr2(salary), hireDate: hire, afp: g("empAfp") };
+      if (empEditId) {
+        Object.assign(STATE.employees.find(e => e.id === empEditId), data);
+        showToast(`Empleado ${empEditId} actualizado. El nuevo salario aplica desde la próxima planilla.`);
+        empEditId = null;
+      } else {
+        const maxN = STATE.employees.reduce((m, e) => Math.max(m, parseInt(String(e.id).replace(/\D/g, ""), 10) || 0), 0);
+        const id = "EMP-" + String(maxN + 1).padStart(3, "0");
+        STATE.employees.push({ id, status: "active", ...data });
+        showToast(`Empleado ${id} — ${name} registrado.`);
+      }
+      saveState(); renderView();
+    }
+
+    /* ---------- LEGES · Parámetros laborales ---------- */
+    function renderLeges(container) {
+      const c = STATE.payrollConfig;
+      const F = [
+        ["isssEmp", "ISSS empleado (%)"], ["isssEr", "ISSS patronal (%)"], ["isssCap", "Techo salarial ISSS mensual ($)"],
+        ["afpEmp", "AFP empleado (%)"], ["afpEr", "AFP patronal (%)"], ["afpCap", "Techo cotizable AFP mensual ($)"],
+        ["insaforp", "INSAFORP patronal (%)"], ["hoursDay", "Horas de jornada diaria"],
+        ["otDMult", "Factor hora extra DIURNA (×)"], ["otNMult", "Factor hora extra NOCTURNA (×)"]
+      ];
+      const bankOpts = STATE.accounts.filter(a => /^1101/.test(a.code) && a.code.length >= 6).map(a => `<option value="${a.code}" ${a.code === c.bankAcc ? "selected" : ""}>${a.code} — ${obEsc(a.name)}</option>`).join("");
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <div class="page-title">LEGES · Parámetros Laborales de El Salvador</div>
+            <div class="page-sub">Tasas y techos de ISSS, AFP e INSAFORP, factor de horas extra y cuenta de pago. Se aplican a las planillas nuevas.</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Cotizaciones y horas extra</div>
+          <div class="form-grid">
+            ${F.map(([k, l]) => `<div class="field"><label>${l}</label><input id="cf_${k}" type="number" step="0.01" min="0" class="input num" value="${c[k]}"></div>`).join("")}
+          </div>
+          <div class="row-note" style="margin-bottom:12px">En planilla quincenal el techo se aplica por quincena (mensual ÷ 2). Hora extra = salario ÷ 30 ÷ horas de jornada × factor. Valida las cifras vigentes con tu contador antes de cerrar un período.</div>
+          <div class="form-grid">
+            <div class="field"><label>Cuenta bancaria de pago de planillas</label><select id="cf_bankAcc">${bankOpts}</select></div>
+            <div class="field" style="display:flex;align-items:flex-end"><label style="display:flex;gap:8px;align-items:center;font-weight:600;color:var(--text-main)"><input id="cf_provision" type="checkbox" ${c.provision ? "checked" : ""}> Provisionar aguinaldo y vacaciones en cada planilla</label></div>
+            <div class="field"><label>Aguinaldo (días por año)</label><input id="cf_aguDays" type="number" step="1" min="0" class="input num" value="${c.aguDays}"></div>
+            <div class="field"><label>Vacaciones (días por año)</label><input id="cf_vacDays" type="number" step="1" min="0" class="input num" value="${c.vacDays}"></div>
+            <div class="field"><label>Recargo vacaciones (%)</label><input id="cf_vacBonus" type="number" step="1" min="0" class="input num" value="${c.vacBonus}"></div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-primary" onclick="plnSaveCfg()">Guardar Parámetros</button>
+            <button class="btn btn-secondary" onclick="plnResetCfg()">Restablecer valores de ley</button>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">Retención de Renta · Quincenal</div>
+            <table><thead><tr><th>Base (salario − ISSS − AFP)</th><th class="num">%</th><th class="num">Sobre exceso de</th><th class="num">Cuota fija</th></tr></thead><tbody>
+              <tr><td>$0.01 – $275.00</td><td class="num">—</td><td class="num">—</td><td class="num">Exento</td></tr>
+              <tr><td>$275.01 – $447.62</td><td class="num">10%</td><td class="num">$275.00</td><td class="num">$8.83</td></tr>
+              <tr><td>$447.63 – $1,019.05</td><td class="num">20%</td><td class="num">$447.62</td><td class="num">$30.00</td></tr>
+              <tr><td>$1,019.06 en adelante</td><td class="num">30%</td><td class="num">$1,019.05</td><td class="num">$144.28</td></tr>
+            </tbody></table>
+          </div>
+          <div class="card">
+            <div class="card-title">Retención de Renta · Mensual (referencia)</div>
+            <table><thead><tr><th>Base (salario − ISSS − AFP)</th><th class="num">%</th><th class="num">Sobre exceso de</th><th class="num">Cuota fija</th></tr></thead><tbody>
+              <tr><td>$0.01 – $550.00</td><td class="num">—</td><td class="num">—</td><td class="num">Exento</td></tr>
+              <tr><td>$550.01 – $895.24</td><td class="num">10%</td><td class="num">$550.00</td><td class="num">$17.67</td></tr>
+              <tr><td>$895.25 – $2,038.10</td><td class="num">20%</td><td class="num">$895.24</td><td class="num">$60.00</td></tr>
+              <tr><td>$2,038.11 en adelante</td><td class="num">30%</td><td class="num">$2,038.10</td><td class="num">$288.57</td></tr>
+            </tbody></table>
+          </div>
+        </div>`;
+    }
+    function plnSaveCfg() {
+      const c = STATE.payrollConfig, keys = ["isssEmp", "isssEr", "isssCap", "afpEmp", "afpEr", "afpCap", "insaforp", "hoursDay", "otDMult", "otNMult", "aguDays", "vacDays", "vacBonus"];
+      const nv = {};
+      for (const k of keys) {
+        const x = parseFloat(document.getElementById("cf_" + k).value);
+        if (!(x >= 0)) return showToast("Revisa los parámetros: todos deben ser números mayores o iguales a cero.", true);
+        nv[k] = x;
+      }
+      if (nv.hoursDay <= 0 || nv.isssCap <= 0 || nv.afpCap <= 0) return showToast("Jornada y techos deben ser mayores a cero.", true);
+      Object.assign(c, nv, { provision: document.getElementById("cf_provision").checked, bankAcc: document.getElementById("cf_bankAcc").value });
+      saveState(); showToast("Parámetros laborales guardados. Aplican a las próximas planillas."); renderView();
+    }
+    function plnResetCfg() {
+      STATE.payrollConfig = Object.assign({}, PLN_DEFAULT_CFG);
+      saveState(); showToast("Parámetros restablecidos a los valores de ley."); renderView();
+    }
+
+    /* ---------- ALLOCATIO · Historial, pagos y remesas ---------- */
+    let plnDetailId = null, plnRemitMonth = "";
+    function plnShowDetail(id) { plnDetailId = id; renderView(); }
+
+    function plnRemitEligible(ym) {
+      return STATE.payrollRuns.filter(r => r.status !== "reversed" && !r.remitDocId && `${r.year}-${r.month}` === ym);
+    }
+
+    function renderAllocatio(container) {
+      const runs = STATE.payrollRuns;
+      const months = [...new Set(runs.filter(r => r.status !== "reversed" && !r.remitDocId).map(r => `${r.year}-${r.month}`))].sort();
+      if (!months.includes(plnRemitMonth)) plnRemitMonth = months[months.length - 1] || "";
+      const elig = plnRemitMonth ? plnRemitEligible(plnRemitMonth) : [];
+      const ob = {};
+      elig.forEach(r => { const o = r.obl || plnObligations(r.lines, STATE.payrollConfig); Object.keys(o).forEach(a => ob[a] = pr2((ob[a] || 0) + o[a])); });
+      const cfg = STATE.payrollConfig;
+      const inst = [
+        ["ISSS (Seguro Social)", PLN_ACC.isss, PLN_ACC.erIsss],
+        ["AFP Crecer", PLN_AFP.CRECER.emp, PLN_AFP.CRECER.er],
+        ["AFP Confía", PLN_AFP.CONFIA.emp, PLN_AFP.CONFIA.er],
+        ["INSAFORP", null, cfg.insaAcc],
+        ["Ministerio de Hacienda (Renta)", PLN_ACC.isr, null]
+      ].map(([n, e, p]) => ({ n, emp: e ? (ob[e] || 0) : 0, er: p ? (ob[p] || 0) : 0 }));
+      const remitTotal = pr2(Object.values(ob).reduce((s, x) => s + x, 0));
+      const run = runs.find(r => r.id === plnDetailId);
+      const stBadge = r => r.status === "reversed" ? `<span class="badge b-crimson">Anulada</span>` : r.status === "paid" ? `<span class="badge b-emerald">Pagada</span>` : `<span class="badge b-blue">Contabilizada</span>`;
+
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <div class="page-title">ALLOCATIO · Historial, Pagos y Remesas de Planilla</div>
+            <div class="page-sub">Pago del neto a empleados y remesa de ISSS, AFP, INSAFORP y Renta contra Bancos</div>
+          </div>
+          <button class="btn btn-primary" onclick="navigate('STIPENDIUM')">+ Nueva Planilla Quincenal</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Planillas procesadas</div>
+          ${runs.length ? `<div class="table-wrap"><table>
+            <thead><tr><th>Código</th><th>Período</th><th>Fecha pago</th><th class="num">Empl.</th><th class="num">Devengado</th><th class="num">Neto</th><th class="num">Patronal</th><th>Estado</th><th>Acciones</th></tr></thead>
+            <tbody>${runs.map(r => `<tr>
+              <td class="tabular"><strong>${r.id}</strong><div class="row-note">${r.docId}</div></td>
+              <td>${r.label}</td><td class="tabular">${r.payDate}</td><td class="num">${r.lines.length}</td>
+              <td class="num">${fmtMoney(r.totals.gross)}</td><td class="num"><strong>${fmtMoney(r.totals.net)}</strong></td>
+              <td class="num">${fmtMoney(pr2(r.totals.erIsss + r.totals.erAfp + r.totals.erIns))}</td>
+              <td>${stBadge(r)}${r.remitDocId ? ` <span class="badge b-slate">Remesada</span>` : ""}</td>
+              <td><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                <button class="btn btn-sm btn-secondary" onclick="plnShowDetail('${r.id}')">Detalle</button>
+                ${r.status === "posted" ? `<input type="date" id="plnPayDate-${r.id}" class="input tabular" style="width:140px;padding:5px 8px" value="${r.payDate}"><button class="btn btn-sm btn-emerald" onclick="plnPayRun('${r.id}')">Pagar Neto</button>` : ""}
+              </div></td></tr>`).join("")}</tbody></table></div>`
+          : `<p style="color:var(--text-muted)">Aún no hay planillas contabilizadas. Procesa la primera en STIPENDIUM.</p>`}
+        </div>
+
+        ${run ? `<div class="card">
+          <div class="card-title"><span>Detalle · ${run.label} (${run.id})</span>
+            <span class="no-print" style="display:flex;gap:6px"><button class="btn btn-sm btn-secondary" onclick="window.print()">🖨 Imprimir</button>
+            <button class="btn btn-sm btn-secondary" onclick="plnExportCSV('${run.id}')">⬇ CSV</button></span></div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Empleado</th><th class="num">Días</th><th class="num">Base</th><th class="num">H.E. Diur.</th><th class="num">H.E. Noct.</th><th class="num">Monto H.E.</th><th class="num">Devengado</th><th class="num">ISSS</th><th class="num">AFP</th><th class="num">Renta</th><th class="num">Neto</th><th class="num">Patronal</th></tr></thead>
+            <tbody>${run.lines.map(l => `<tr>
+              <td>${obEsc(l.name)}</td><td class="num">${l.days}</td><td class="num">${fmtMoney(l.base)}</td>
+              <td class="num">${l.otD || ""}</td><td class="num">${l.otN || ""}</td><td class="num">${l.ot ? fmtMoney(l.ot) : ""}</td>
+              <td class="num">${fmtMoney(l.gross)}</td><td class="num">${fmtMoney(l.isss)}</td><td class="num">${fmtMoney(l.afp)}</td><td class="num">${fmtMoney(l.isr)}</td>
+              <td class="num"><strong>${fmtMoney(l.net)}</strong></td><td class="num">${fmtMoney(pr2(l.erIsss + l.erAfp + l.erIns))}</td></tr>`).join("")}
+              <tr style="background:#f8fafc;font-weight:800"><td>TOTALES</td><td></td><td class="num">${fmtMoney(run.totals.base)}</td><td class="num">${run.totals.otD}</td><td class="num">${run.totals.otN}</td><td class="num">${fmtMoney(run.totals.ot)}</td>
+              <td class="num">${fmtMoney(run.totals.gross)}</td><td class="num">${fmtMoney(run.totals.isss)}</td><td class="num">${fmtMoney(run.totals.afp)}</td><td class="num">${fmtMoney(run.totals.isr)}</td>
+              <td class="num">${fmtMoney(run.totals.net)}</td><td class="num">${fmtMoney(pr2(run.totals.erIsss + run.totals.erAfp + run.totals.erIns))}</td></tr>
+            </tbody></table></div>
+        </div>` : ""}
+
+        <div class="card">
+          <div class="card-title">Remesa de obligaciones laborales</div>
+          ${months.length ? `
+            <div class="form-grid">
+              <div class="field"><label>Mes a remesar</label>
+                <select onchange="plnRemitMonth=this.value;renderView()">${months.map(m => `<option value="${m}" ${m === plnRemitMonth ? "selected" : ""}>${MONTH_NAMES[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</option>`).join("")}</select></div>
+              <div class="field"><label>Fecha de pago</label><input id="plnRemitDate" type="date" class="input tabular" value="${APP_TODAY}"></div>
+              <div class="field" style="display:flex;align-items:flex-end"><button class="btn btn-emerald" style="width:100%" onclick="plnRemit()">Pagar Obligaciones (${fmtMoney(remitTotal)})</button></div>
+            </div>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Institución</th><th class="num">Retenido al empleado</th><th class="num">Aporte patronal</th><th class="num">Total a pagar</th></tr></thead>
+              <tbody>${inst.map(i => `<tr><td>${i.n}</td><td class="num">${i.emp ? fmtMoney(i.emp) : "—"}</td><td class="num">${i.er ? fmtMoney(i.er) : "—"}</td><td class="num"><strong>${fmtMoney(pr2(i.emp + i.er))}</strong></td></tr>`).join("")}
+              <tr style="background:#f8fafc;font-weight:800"><td>TOTAL</td><td class="num">${fmtMoney(pr2(inst.reduce((s, i) => s + i.emp, 0)))}</td><td class="num">${fmtMoney(pr2(inst.reduce((s, i) => s + i.er, 0)))}</td><td class="num">${fmtMoney(remitTotal)}</td></tr></tbody>
+            </table></div>
+            <div class="row-note">Incluye las ${elig.length} planilla(s) del mes aún no remesadas. Descarga cada pasivo contra ${cfg.bankAcc}.</div>`
+          : `<p style="color:var(--text-muted)">No hay obligaciones pendientes de remesar.</p>`}
+        </div>`;
+    }
+
+    function plnPayRun(id) {
+      const run = STATE.payrollRuns.find(r => r.id === id);
+      if (!run || run.status !== "posted") return;
+      const el = document.getElementById("plnPayDate-" + id);
+      const date = (el && el.value) || run.payDate;
+      const doc = postJournalEntry({
+        date, module: "SALARIUM",
+        desc: `Pago de planilla ${run.label} — neto a empleados`,
+        lines: [
+          { acc: PLN_ACC.net, debit: run.totals.net, credit: 0 },
+          { acc: STATE.payrollConfig.bankAcc, debit: 0, credit: run.totals.net }
+        ]
+      });
+      if (!doc) return;
+      run.status = "paid"; run.payDocId = doc.docId; run.paidDate = date;
+      saveState();
+      showToast(`Pago de ${fmtMoney(run.totals.net)} registrado (${doc.docId}).`);
+      renderView();
+    }
+
+    function plnRemit() {
+      const elig = plnRemitEligible(plnRemitMonth);
+      if (!elig.length) return showToast("No hay planillas pendientes de remesar en ese mes.", true);
+      const date = document.getElementById("plnRemitDate").value;
+      const ob = {};
+      elig.forEach(r => { const o = r.obl || plnObligations(r.lines, STATE.payrollConfig); Object.keys(o).forEach(a => ob[a] = pr2((ob[a] || 0) + o[a])); });
+      const total = pr2(Object.values(ob).reduce((s, x) => s + x, 0));
+      if (total <= 0) return showToast("No hay obligaciones por pagar.", true);
+      const lines = Object.keys(ob).sort().map(a => ({ acc: a, debit: ob[a], credit: 0 }));
+      lines.push({ acc: STATE.payrollConfig.bankAcc, debit: 0, credit: total });
+      const doc = postJournalEntry({
+        date, module: "SALARIUM",
+        desc: `Pago de obligaciones laborales ${MONTH_NAMES[Number(plnRemitMonth.slice(5)) - 1]} ${plnRemitMonth.slice(0, 4)} (ISSS, AFP, INSAFORP, Renta)`,
+        lines
+      });
+      if (!doc) return;
+      elig.forEach(r => { r.remitDocId = doc.docId; });
+      saveState();
+      showToast(`Obligaciones por ${fmtMoney(total)} pagadas (${doc.docId}).`);
+      renderView();
+    }
+
+    function plnExportCSV(id) {
+      const r = STATE.payrollRuns.find(x => x.id === id); if (!r) return;
+      const rows = ["Empleado,Dias,SueldoBase,HE_Diurnas_hrs,HE_Nocturnas_hrs,MontoHE,Devengado,ISSS,AFP,Renta,Neto,PatronalISSS,PatronalAFP,INSAFORP"];
+      r.lines.forEach(l => rows.push(`"${l.name}",${l.days},${l.base},${l.otD},${l.otN},${l.ot},${l.gross},${l.isss},${l.afp},${l.isr},${l.net},${l.erIsss},${l.erAfp},${l.erIns}`));
+      downloadText(rows.join("\n"), `Planilla_${r.id}.csv`, "text/csv;charset=utf-8;");
+    }
+
+    /* ---------- Integración: KPIs y alertas ---------- */
+    function plnQuickStats() {
+      const act = STATE.employees.filter(e => e.status === "active");
+      return { n: act.length, monthly: pr2(act.reduce((s, e) => s + Number(e.salary), 0)) };
+    }
+    function plnGetAlerts(today) {
+      const out = [];
+      if (!STATE.employees.some(e => e.status === "active")) return out;
+      const ty = Number(today.slice(0, 4)), tm = Number(today.slice(5, 7));
+      const pm = tm === 1 ? 12 : tm - 1, py = tm === 1 ? ty - 1 : ty;
+      const periods = [plnPeriod(ty, tm, 1), plnPeriod(ty, tm, 2)];
+      if (STATE.payrollRuns.length) periods.unshift(plnPeriod(py, pm, 2));
+      periods.forEach(p => {
+        const days = Math.round((new Date(p.payDate + "T00:00:00") - new Date(today + "T00:00:00")) / 86400000);
+        if (days <= 3 && !plnRunExists(p.key)) out.push({ msg: `[SALARIUM] Planilla de la <strong>${p.label}</strong> sin procesar — pago ${days < 0 ? "vencido el " : "programado para el "}${p.payDate}`, nav: "STIPENDIUM", btn: "Procesar Planilla" });
+      });
+      STATE.payrollRuns.filter(r => r.status === "posted" && r.payDate < today).forEach(r =>
+        out.push({ msg: `[SALARIUM] Planilla <strong>${r.label}</strong> contabilizada pero NO pagada — neto ${fmtMoney(r.totals.net)}`, nav: "ALLOCATIO", btn: "Pagar" }));
+      const pend = STATE.payrollRuns.filter(r => r.status !== "reversed" && !r.remitDocId && `${r.year}-${r.month}` < today.slice(0, 7));
+      if (pend.length) out.push({ msg: `[SALARIUM] ${pend.length} planilla(s) de meses anteriores con ISSS / AFP / INSAFORP / Renta pendientes de remesar`, nav: "ALLOCATIO", btn: "Remesar" });
+      return out;
+    }
+
+    /* =========================================================================
        13. ORDO VIEWS (ANIMA, SOCIETAS, ARCHIVUM)
        ========================================================================= */
     const MONTH_NAMES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -3851,7 +4330,7 @@
     function confirmRestoreBackup() {
       if (!pendingBackupData) return;
       pendingBackupData.lastSync = "Importado " + new Date().toLocaleString();
-      STATE = pendingBackupData;
+      STATE = ensurePayrollState(pendingBackupData);
       pendingBackupData = null;
       saveState();
       showToast("Base de datos contable restaurada correctamente.");
