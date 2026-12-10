@@ -3004,6 +3004,201 @@
       renderView();
     }
 
+    /* ===== EMISSIO: Contabilización Asistida por JSON de Venta (DTE El Salvador / genérico) ===== */
+    let SOBJ = null, sCfg = null;
+    const SL_TIPOS = { "01": "Factura Consumidor Final", "03": "Comprobante de Crédito Fiscal", "05": "Nota de Crédito (Ventas)", "11": "Factura de Exportación" };
+    const SL_RULES = [
+      [/devoluci|nota de cr[eé]dito/i, "5103"],
+      [/impresor|multifuncional/i, "51010102"],
+      [/\bups\b|estabilizador|bater[ií]a/i, "51010103"],
+      [/monitor|pantalla/i, "51010104"],
+      [/disco duro|\bssd\b|almacenamiento/i, "51010201"],
+      [/tarjeta.*(video|sonido)|\bgpu\b/i, "51010203"],
+      [/accesorio|cable|mouse|teclado/i, "51010204"],
+      [/computadora|laptop|servidor|notebook|\bpc\b/i, "51010101"],
+      [/reparaci|diagn[oó]stic/i, "510201"],
+      [/mantenimiento|soporte|p[oó]liza/i, "510202"],
+      [/actualizaci|upgrade|licencia/i, "510203"],
+      [/\bweb\b|desarrollo|software|configuraci|dise[nñ]o/i, "510204"]
+    ];
+    function suggestRevenueAccount(inv) {
+      if (inv.isCredit) return { code: "5103", why: "nota de crédito sobre ventas" };
+      const sorted = inv.items.slice().sort((a, b) => b.sub - a.sub); // prioriza el ítem de mayor valor
+      for (const it of sorted) for (const [re, code] of SL_RULES) if (re.test(it.desc)) return { code, why: `ítem «${it.desc}»` };
+      return null;
+    }
+
+    function parseSalesInvoiceJSON(data) {
+      if (!data || typeof data !== "object") throw new Error("El archivo no contiene un objeto JSON válido.");
+      const num = v => Number(v) || 0;
+      let inv;
+      if (data.identificacion && (data.cuerpoDocumento || data.resumen)) {
+        const id = data.identificacion, r = data.resumen || {}, rc = data.receptor || {}, tipo = String(id.tipoDte || "03");
+        const items = (data.cuerpoDocumento || []).map(it => {
+          const qty = num(it.cantidad) || 1, unit = num(it.precioUni || it.precioUnitario);
+          return { qty, desc: it.descripcion || "", unit, sub: obR2(num(it.ventaGravada) + num(it.ventaExenta) + num(it.ventaNoSuj) || qty * unit) };
+        });
+        const trib20 = (r.tributos || []).find(t => String(t.codigo) === "20");
+        const gravado = num(r.totalGravada), exento = num(r.totalExenta) + num(r.totalNoSuj);
+        let iva = 0, net, ivaAcc = "210601";
+        if (tipo === "01") { iva = num(r.totalIva) || obR2(gravado - gravado / 1.13); net = obR2(gravado - iva + exento); ivaAcc = "210602"; }
+        else if (tipo === "11") { net = obR2(gravado + exento); ivaAcc = "EXENTO"; }
+        else { iva = trib20 ? num(trib20.valor) : obR2(gravado * 0.13); net = obR2(gravado + exento); }
+        inv = { format: "DTE", tipoDte: tipo, tipoNombre: SL_TIPOS[tipo] || ("DTE " + tipo), ref: id.numeroControl || id.codigoGeneracion || "DTE-SIN-REF", date: id.fecEmi || "",
+          cliente: { nombre: rc.nombre || "", comercial: rc.nombreComercial || "", nit: rc.nit || rc.numDocumento || "", nrc: rc.nrc || "", actividad: rc.descActividad || "", telefono: rc.telefono || "", correo: rc.correo || "" },
+          items, gravado, exento, iva, net, ivaAcc, retencion: num(r.ivaRete1), totalJson: num(r.totalPagar || r.montoTotalOperacion), isCredit: tipo === "05" };
+      } else if (data.cliente && (data.items || data.total != null)) {
+        const c = typeof data.cliente === "string" ? { nombre: data.cliente } : data.cliente;
+        const items = (data.items || []).map(it => { const q = num(it.cantidad || it.qty) || 1, u = num(it.precioUnitario || it.precio || it.unit); return { qty: q, desc: it.descripcion || it.desc || "", unit: u, sub: num(it.subtotal || it.total) || obR2(q * u) }; });
+        const net = num(data.subtotal) || items.reduce((s, i) => s + i.sub, 0);
+        const iva = data.iva != null ? num(data.iva) : obR2(num(data.total) - net);
+        inv = { format: "Genérico", tipoDte: "", tipoNombre: "Factura de venta (JSON genérico)", ref: data.numero || data.referencia || data.factura || "FAC-VENTA", date: data.fecha || data.fechaEmision || "",
+          cliente: { nombre: c.nombre || c.razonSocial || "", comercial: c.nombreComercial || "", nit: c.nit || c.dui || c.numDocumento || "", nrc: c.nrc || "", actividad: c.actividad || "", telefono: c.telefono || "", correo: c.correo || "" },
+          items, gravado: net, exento: 0, iva, net, ivaAcc: iva > 0 ? "210601" : "EXENTO", retencion: num(data.retencionIva), totalJson: num(data.total), isCredit: false };
+      } else throw new Error("Formato no reconocido: se esperaba DTE (identificacion/emisor/receptor/cuerpoDocumento/resumen) o JSON genérico (cliente/items/subtotal/iva/total).");
+      inv.date = /^\d{4}-\d{2}-\d{2}/.test(inv.date) ? inv.date.slice(0, 10) : "2026-12-08";
+      return inv;
+    }
+
+    function findCustomerFor(c) {
+      const nit = obDigits(c.nit), nrc = obDigits(c.nrc), nm = (c.nombre || "").toLowerCase().trim(), cm = (c.comercial || "").toLowerCase().trim();
+      return STATE.customers.find(x => {
+        const cn = obDigits(x.nit), cr = obDigits(x.nrc), name = x.name.toLowerCase();
+        return (nit && (cn === nit || cr === nit)) || (nrc && (cn === nrc || cr === nrc)) || (nm && (name === nm || name.includes(nm) || nm.includes(name))) || (cm && name === cm);
+      });
+    }
+    const slPending = id => STATE.arInvoices.filter(i => i.customerId === id).reduce((s, i) => s + (i.total - i.collected), 0);
+
+    function slHandleFile(file) {
+      if (!file) return;
+      const rd = new FileReader();
+      rd.onload = () => {
+        try {
+          const inv = parseSalesInvoiceJSON(JSON.parse(rd.result)), cu = findCustomerFor(inv.cliente), sug = suggestRevenueAccount(inv);
+          SOBJ = inv;
+          sCfg = { custId: cu ? cu.id : "", acc: sug ? sug.code : "51010101", sug, showAll: false, filter: "", ivaAcc: inv.ivaAcc, coll: "11030101",
+            nv: { name: inv.cliente.nombre || inv.cliente.comercial, nit: inv.cliente.nit, nrc: inv.cliente.nrc, limit: 5000, days: 30 } };
+          slRenderPanel();
+          showToast(`JSON de venta leído: ${inv.tipoNombre} ${inv.ref}`);
+        } catch (e) { showToast("No se pudo leer el JSON: " + e.message, true); }
+      };
+      rd.readAsText(file);
+    }
+
+    function slDownloadSample() {
+      const comp = STATE.companies.find(c => c.id === STATE.activeCompanyId) || STATE.companies[0] || {};
+      const dte = {
+        identificacion: { version: 3, ambiente: "00", tipoDte: "03", numeroControl: "DTE-03-M001P001-000000000000118", codigoGeneracion: "B3D9A1C4-2E7F-4A65-8C10-9F4E6A7B1D22", tipoModelo: 1, tipoOperacion: 1, fecEmi: "2026-12-08", horEmi: "11:30:00", tipoMoneda: "USD" },
+        emisor: { nit: "06140101001010", nrc: "999999", nombre: comp.name || "Empresa Demo RATIO ERP, S.A. de C.V.", codActividad: "47411", descActividad: "Venta de equipo informático y servicios de soporte", nombreComercial: "RATIO ERP Demo", tipoEstablecimiento: "01", telefono: "22001100", correo: "ventas@empresa.com.sv" },
+        receptor: { nit: "06142505921013", nrc: "2456789", nombre: "Comercial Los Pinos, S.A. de C.V.", nombreComercial: "Los Pinos", codActividad: "46900", descActividad: "Comercio al por mayor de productos diversos", telefono: "22554433", correo: "compras@lospinos.com.sv" },
+        cuerpoDocumento: [
+          { numItem: 1, tipoItem: 1, cantidad: 2, codigo: "LAP-HP", uniMedida: 59, descripcion: "Laptop HP ProBook 450", precioUni: 800, montoDescu: 0, ventaNoSuj: 0, ventaExenta: 0, ventaGravada: 1600, tributos: ["20"] },
+          { numItem: 2, tipoItem: 2, cantidad: 1, codigo: "SRV-SOP", uniMedida: 99, descripcion: "Mantenimiento y soporte técnico anual", precioUni: 400, montoDescu: 0, ventaNoSuj: 0, ventaExenta: 0, ventaGravada: 400, tributos: ["20"] }
+        ],
+        resumen: { totalNoSuj: 0, totalExenta: 0, totalGravada: 2000, subTotalVentas: 2000, totalDescu: 0, tributos: [{ codigo: "20", descripcion: "Impuesto al Valor Agregado 13%", valor: 260 }], subTotal: 2000, ivaPerci1: 0, ivaRete1: 20, reteRenta: 0, montoTotalOperacion: 2260, totalPagar: 2240, totalLetras: "DOS MIL DOSCIENTOS CUARENTA 00/100 USD", condicionOperacion: 2 }
+      };
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(dte, null, 2)], { type: "application/json" }));
+      a.download = "DTE_03_Venta_Prueba_ElSalvador.json"; document.body.appendChild(a); a.click(); a.remove();
+    }
+
+    function slCalc() {
+      const i = SOBJ, c = sCfg;
+      const iva = c.ivaAcc === "EXENTO" ? 0 : (i.iva > 0 ? i.iva : obR2(i.net * 0.13));
+      const payable = obR2(i.net + iva - i.retencion);
+      const coll = i.isCredit ? "11030101" : c.coll, lines = [];
+      const add = (acc, d, cr) => { if (d > 0 || cr > 0) lines.push(i.isCredit ? { acc, debit: cr, credit: d } : { acc, debit: d, credit: cr }); };
+      add(coll, payable, 0); add("1107", i.retencion, 0); add(c.acc, 0, i.net); if (iva > 0) add(c.ivaAcc, 0, iva);
+      return { lines, payable, iva, coll };
+    }
+    function slAccOptions() {
+      const c = sCfg, f = c.filter.toLowerCase();
+      return STATE.accounts.filter(a => {
+        if (!c.showAll && a.code !== c.acc && !((a.cls === "5" && a.code.length >= 6) || a.code === "5103" || a.code === "5104")) return false;
+        return a.code === c.acc || !f || (a.code + " " + a.name).toLowerCase().includes(f);
+      }).map(a => `<option value="${a.code}" ${a.code === c.acc ? "selected" : ""}>${a.code} — ${obEsc(a.name)}</option>`).join("");
+    }
+    function slSet(k, v) { sCfg[k] = v; slRenderPanel(); }
+    function slFilter(v) { sCfg.filter = v; document.getElementById("slAccSel").innerHTML = slAccOptions(); }
+    function slAddCustomer() {
+      const n = sCfg.nv; if (!n.name.trim()) return showToast("Ingresa el nombre del cliente.", true);
+      const id = "CLI-" + String(STATE.customers.length + 1).padStart(2, "0");
+      STATE.customers.push({ id, name: n.name.trim(), nit: n.nit.trim(), nrc: n.nrc.trim(), limit: parseFloat(n.limit) || 0, days: parseInt(n.days, 10) || 30 });
+      saveState(); sCfg.custId = id; showToast(`Cliente ${id} agregado a DEBITORES y seleccionado.`); slRenderPanel();
+    }
+
+    function slRenderPanel() {
+      const el = document.getElementById("slJsonPanel"); if (!el) return;
+      if (!SOBJ) { el.innerHTML = ""; return; }
+      const i = SOBJ, c = sCfg, e = slCalc(), cu = STATE.customers.find(x => x.id === c.custId);
+      const sumD = obR2(e.lines.reduce((s, l) => s + l.debit, 0)), sumC = obR2(e.lines.reduce((s, l) => s + l.credit, 0));
+      let cuBox;
+      if (cu) {
+        const pend = slPending(cu.id), over = !i.isCredit && e.coll === "11030101" && cu.limit > 0 && (pend + e.payable) > cu.limit;
+        cuBox = `<div class="toast-ok" style="padding:10px 14px;border-radius:8px;margin-bottom:12px">✔ Cliente identificado: <strong>${cu.id} — ${obEsc(cu.name)}</strong> (por NIT/DUI/NRC/nombre). Seleccionado automáticamente.</div>` +
+          (over ? `<div style="background:var(--amber-bg);border:1px solid #fde68a;color:#92400e;padding:10px 14px;border-radius:8px;margin-bottom:12px">⚠ <strong>Límite de crédito excedido:</strong> saldo pendiente ${fmtMoney(pend)} + esta factura ${fmtMoney(e.payable)} = ${fmtMoney(pend + e.payable)} &gt; límite ${fmtMoney(cu.limit)}. Puedes continuar bajo tu criterio contable.</div>` : "");
+      } else cuBox = `<div style="background:var(--amber-bg);border:1px solid #fde68a;color:#92400e;padding:12px 14px;border-radius:8px;margin-bottom:12px">
+          <strong>⚠ Cliente nuevo — no existe en DEBITORES.</strong> Revisa los datos del receptor y agrégalo sin perder el JSON:
+          <div class="form-grid" style="margin-top:10px">
+            <div class="field"><label>Nombre / Razón Social</label><input class="input" value="${obEsc(c.nv.name)}" oninput="sCfg.nv.name=this.value"></div>
+            <div class="field"><label>NIT / DUI</label><input class="input tabular" value="${obEsc(c.nv.nit)}" oninput="sCfg.nv.nit=this.value"></div>
+            <div class="field"><label>NRC</label><input class="input tabular" value="${obEsc(c.nv.nrc)}" oninput="sCfg.nv.nrc=this.value"></div>
+            <div class="field"><label>Límite de Crédito</label><input type="number" class="input tabular" value="${c.nv.limit}" oninput="sCfg.nv.limit=this.value"></div>
+            <div class="field"><label>Días de Crédito</label><input type="number" class="input tabular" value="${c.nv.days}" oninput="sCfg.nv.days=this.value"></div>
+          </div><button class="btn btn-primary btn-sm" onclick="slAddCustomer()">+ Agregar a DEBITORES y Seleccionar</button></div>`;
+      const sugBox = c.sug ? `<div style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;padding:10px 14px;border-radius:8px;margin-bottom:12px">💡 <strong>Cuenta de ingreso sugerida:</strong> ${c.sug.code} — ${obEsc(getAccount(c.sug.code).name)} <span style="opacity:.75">(${obEsc(c.sug.why)})</span>${c.acc !== c.sug.code ? `<button class="btn btn-sm btn-secondary" style="margin-left:8px" onclick="slSet('acc','${c.sug.code}')">Usar sugerida</button>` : ""}</div>`
+        : `<div style="background:var(--amber-bg);padding:10px 14px;border-radius:8px;margin-bottom:12px;color:#92400e">No se detectó cuenta de ingreso con certeza; selecciónala manualmente.</div>`;
+      el.innerHTML = `<div class="card" style="border-left:4px solid var(--emerald)">
+        <div class="card-title">⚡ Contabilización Asistida de Venta · ${obEsc(i.tipoNombre)} ${i.tipoDte ? "(" + i.tipoDte + ")" : ""}</div>
+        <div class="form-grid" style="margin-bottom:12px">
+          <div><small>N° Control / Referencia</small><div class="tabular" style="word-break:break-all"><strong>${obEsc(i.ref)}</strong></div></div>
+          <div><small>Fecha emisión</small><div class="tabular"><strong>${i.date}</strong></div></div>
+          <div><small>Cliente (receptor)</small><div><strong>${obEsc(i.cliente.nombre)}</strong>${i.cliente.comercial ? "<br>" + obEsc(i.cliente.comercial) : ""}</div></div>
+          <div><small>NIT·DUI / NRC</small><div class="tabular">${obEsc(i.cliente.nit || "—")} / ${obEsc(i.cliente.nrc || "—")}</div></div>
+          <div><small>Actividad / Contacto</small><div>${obEsc(i.cliente.actividad || "—")}<br>${obEsc([i.cliente.telefono, i.cliente.correo].filter(Boolean).join(" · "))}</div></div>
+        </div>
+        <div class="table-wrap"><table><thead><tr><th>Cant.</th><th>Descripción</th><th style="text-align:right">P. Unit.</th><th style="text-align:right">Subtotal</th></tr></thead>
+          <tbody>${i.items.map(t => `<tr><td class="tabular">${t.qty}</td><td>${obEsc(t.desc)}</td><td class="tabular" style="text-align:right">${fmtMoney(t.unit)}</td><td class="tabular" style="text-align:right">${fmtMoney(t.sub)}</td></tr>`).join("") || `<tr><td colspan="4">Sin ítems detallados</td></tr>`}</tbody></table></div>
+        <div class="tabular" style="margin:10px 0;display:flex;gap:18px;flex-wrap:wrap;font-size:13px">
+          <span>Gravado: <strong>${fmtMoney(i.gravado)}</strong></span><span>Exento: <strong>${fmtMoney(i.exento)}</strong></span><span>IVA Débito: <strong>${fmtMoney(e.iva)}</strong></span>
+          <span>IVA Retenido (1107): <strong>${fmtMoney(i.retencion)}</strong></span><span>Total a cobrar: <strong>${fmtMoney(e.payable)}</strong></span>
+          ${i.totalJson && Math.abs(i.totalJson - e.payable) > 0.01 ? `<span style="color:var(--crimson)">⚠ El JSON indica total ${fmtMoney(i.totalJson)}</span>` : ""}</div>
+        ${cuBox}${sugBox}
+        <div class="form-grid">
+          <div class="field"><label>Cliente (DEBITORES)</label><select onchange="slSet('custId',this.value)"><option value="">— Seleccionar —</option>${STATE.customers.map(x => `<option value="${x.id}" ${x.id === c.custId ? "selected" : ""}>${x.id} — ${obEsc(x.name)}</option>`).join("")}</select></div>
+          <div class="field"><label>Cuenta de Ingreso (filtrar)</label><input class="input" placeholder="Buscar código o nombre…" value="${obEsc(c.filter)}" oninput="slFilter(this.value)" style="margin-bottom:6px">
+            <select id="slAccSel" onchange="slSet('acc',this.value)">${slAccOptions()}</select>
+            <label style="display:flex;gap:6px;align-items:center;margin-top:6px;font-weight:400"><input type="checkbox" ${c.showAll ? "checked" : ""} onchange="slSet('showAll',this.checked)"> Mostrar todo el catálogo (${STATE.accounts.length} cuentas)</label></div>
+          <div class="field"><label>IVA Débito Fiscal</label><select onchange="slSet('ivaAcc',this.value)">
+            <option value="210601" ${c.ivaAcc === "210601" ? "selected" : ""}>Contribuyentes 13% (210601)</option><option value="210602" ${c.ivaAcc === "210602" ? "selected" : ""}>Consumidor Final 13% (210602)</option><option value="EXENTO" ${c.ivaAcc === "EXENTO" ? "selected" : ""}>Venta Exenta / Exportación (0% IVA)</option></select></div>
+          <div class="field"><label>Cuenta de cobro / cartera</label><select ${i.isCredit ? "disabled" : ""} onchange="slSet('coll',this.value)">
+            <option value="11030101" ${e.coll === "11030101" ? "selected" : ""}>11030101 — Clientes (al crédito)</option><option value="110101" ${c.coll === "110101" ? "selected" : ""}>110101 — Caja General (contado)</option><option value="1101030101" ${c.coll === "1101030101" ? "selected" : ""}>1101030101 — Banco Agrícola (contado)</option></select></div>
+        </div>
+        <div class="card-title" style="margin-top:14px">Previsualización del Asiento Contable en CODEX ${i.isCredit ? "<span class='badge b-amber'>Nota de crédito: asiento inverso</span>" : ""}</div>
+        <div class="table-wrap"><table><thead><tr><th>Cuenta</th><th>Nombre</th><th style="text-align:right">Debe</th><th style="text-align:right">Haber</th></tr></thead><tbody>
+          ${e.lines.map(l => `<tr><td class="tabular">${l.acc}</td><td>${obEsc(getAccount(l.acc).name)}</td><td class="tabular" style="text-align:right">${l.debit ? fmtMoney(l.debit) : ""}</td><td class="tabular" style="text-align:right">${l.credit ? fmtMoney(l.credit) : ""}</td></tr>`).join("")}
+          <tr style="font-weight:700"><td colspan="2">Totales ${sumD === sumC ? "✔ cuadrado" : "✘ descuadrado"}</td><td class="tabular" style="text-align:right">${fmtMoney(sumD)}</td><td class="tabular" style="text-align:right">${fmtMoney(sumC)}</td></tr></tbody></table></div>
+        <div style="margin-top:12px;display:flex;gap:8px"><button class="btn btn-emerald" onclick="slConfirm()">✓ Confirmar y Contabilizar Venta JSON</button><button class="btn btn-secondary" onclick="SOBJ=null;slRenderPanel()">Descartar</button></div></div>`;
+    }
+
+    function slConfirm() {
+      const i = SOBJ, c = sCfg;
+      if (!c.custId) return showToast("Selecciona o agrega el cliente antes de contabilizar.", true);
+      const cu = STATE.customers.find(x => x.id === c.custId), e = slCalc();
+      if (e.payable <= 0) return showToast("El total a cobrar debe ser mayor a cero.", true);
+      const doc = postJournalEntry({ date: i.date, module: "FIDES", desc: `${i.isCredit ? "Nota de Crédito" : "Factura de Venta"} JSON ${i.ref} — ${cu.name}`, lines: e.lines });
+      if (!doc) return;
+      if (!i.isCredit) {
+        const d = new Date(i.date + "T00:00:00"); d.setDate(d.getDate() + (cu.days || 30));
+        const credit = e.coll === "11030101";
+        STATE.arInvoices.unshift({ id: "AR-" + (2000 + STATE.arInvoices.length + 1), customerId: cu.id, ref: i.ref, date: i.date, due: d.toISOString().slice(0, 10), total: e.payable, collected: credit ? 0 : e.payable });
+      }
+      saveState();
+      showToast(`Venta ${i.ref} contabilizada (${doc.docId}) por ${fmtMoney(e.payable)}${i.isCredit ? " — nota de crédito, sin nueva cuenta por cobrar" : ""}.`);
+      SOBJ = null; sCfg = null;
+      navigate("PENDENTIA");
+    }
+
     function renderEmissio(container) {
       container.innerHTML = `
         <div class="page-header">
@@ -3011,8 +3206,22 @@
             <div class="page-title">EMISSIO · Emisión de Facturas de Venta</div>
             <div class="page-sub">Contabiliza automáticamente Clientes (11030101), Ingresos (Clase 5) e IVA Débito Fiscal (210601)</div>
           </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-primary" onclick="document.getElementById('slFile').click()">⚡ Importar JSON de Venta (Contabilización Asistida)</button>
+            <button class="btn btn-secondary" onclick="slDownloadSample()">⬇ Descargar DTE Venta JSON de Prueba</button>
+          </div>
         </div>
+        <input id="slFile" type="file" accept=".json,application/json" style="display:none" onchange="slHandleFile(this.files[0]);this.value=''">
+        <div class="dropzone" style="margin-bottom:16px" onclick="document.getElementById('slFile').click()"
+          ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')"
+          ondrop="event.preventDefault();this.classList.remove('drag');slHandleFile(event.dataTransfer.files[0])">
+          <div style="font-size:26px">🧾</div>
+          <div><strong>Arrastra aquí tu archivo .json de venta emitida</strong> (DTE 01/03/05/11 o factura de venta genérica)</div>
+          <small style="color:var(--text-muted)">o haz clic para seleccionarlo</small>
+        </div>
+        <div id="slJsonPanel"></div>
         <div class="card">
+          <div class="card-title">Contabilización Manual de Factura de Venta</div>
           <div class="form-grid">
             <div class="field">
               <label>Cliente</label>
@@ -3038,6 +3247,7 @@
           <button class="btn btn-primary" onclick="postCustomerInvoice()">Emitir Factura y Contabilizar</button>
         </div>
       `;
+      slRenderPanel(); // conserva el JSON escaneado al re-renderizar
     }
 
     function postCustomerInvoice() {
